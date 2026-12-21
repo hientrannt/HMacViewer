@@ -50,6 +50,30 @@ pub unsafe extern "C" fn rc_poll_event(session: *const RcSession, buffer: *mut c
     kind
 }
 
+/// Clipboard text the remote computer copied, NUL-terminated into `buffer`.
+/// Returns 0 when there is none, otherwise the bytes needed including the NUL;
+/// when that is more than `capacity` nothing is copied or taken, so call again
+/// with a buffer that large.
+#[no_mangle]
+pub unsafe extern "C" fn rc_take_clipboard(session: *const RcSession, buffer: *mut c_char, capacity: usize) -> usize {
+    let Some(s) = session.as_ref() else { return 0 };
+    let Some(text) = s.0.take_clipboard() else { return 0 };
+    let needed = text.len() + 1;
+    if buffer.is_null() || capacity < needed {
+        s.0.shared_clipboard_restore(text);
+        return needed;
+    }
+    std::ptr::copy_nonoverlapping(text.as_ptr(), buffer as *mut u8, text.len());
+    *buffer.add(text.len()) = 0;
+    needed
+}
+
+/// Puts UTF-8 text on the remote clipboard.
+#[no_mangle]
+pub unsafe extern "C" fn rc_send_clipboard(session: *const RcSession, utf8: *const c_char) {
+    if let Some(s) = session.as_ref() { s.0.send_clipboard(&text(utf8)) }
+}
+
 /// If the screen changed, copies it into `pixels` (32-bit little-endian
 /// xRGB, rows of `width`) when `capacity` (in pixels) is enough, and returns 1.
 /// Always reports the current size; returns 0 when nothing new was copied.
@@ -87,8 +111,9 @@ pub unsafe extern "C" fn rc_scroll(session: *const RcSession, steps: f32) {
 #[no_mangle]
 pub unsafe extern "C" fn rc_key(session: *const RcSession, key: i32, down: bool) {
     use Key::*;
-    const KEYS: [Key; 17] = [Backspace, Tab, Enter, Escape, Delete, Home, End, PageUp, PageDown,
-                             Left, Up, Right, Down, Windows, Shift, Control, Alt];
+    const KEYS: [Key; 30] = [Backspace, Tab, Enter, Escape, Delete, Home, End, PageUp, PageDown,
+                             Left, Up, Right, Down, Windows, Shift, Control, Alt, Insert,
+                             F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12];
     if let (Some(s), Some(&k)) = (session.as_ref(), usize::try_from(key).ok().and_then(|i| KEYS.get(i))) {
         s.0.key(k, down)
     }

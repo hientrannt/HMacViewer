@@ -10,14 +10,22 @@ use std::sync::{Arc, Mutex};
 use jni::objects::{JClass, JIntArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
+use linuxviewer::chat::ChatEvent;
 use linuxviewer::client::{self, ClientEvent, ClientSession, ConnectOptions};
-use linuxviewer::input::{self, KEY_DOWN, KEY_UP};
+use linuxviewer::files;
+use linuxviewer::input::{self, KEY_DOWN, KEY_UP, SYS_KEY_DOWN, SYS_KEY_UP};
 use linuxviewer::profile::Profile;
 
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 
+/// Field separator inside file transfer events.
+const SEP: char = '\u{1f}';
+
 /// Events for the UI, polled as short tagged strings:
-/// `S:<status>`, `C:<width>:<height>`, `V:<0|1>` (view only), `X:<reason>` (closed).
+/// `S:<status>`, `C:<width>:<height>`, `V:<0|1>` (view only), `X:<reason>` (closed),
+/// `M:<chat text>`, `T:<0|1>` (partner typing), `P:<clipboard text>`, and file
+/// transfers with fields split by U+001F: `O:id␟name␟size` (offer),
+/// `G:id␟bytes` (progress), `D:id` (done), `Z:id` (canceled), `E:id␟reason`.
 struct Session {
     session: ClientSession,
     events: Arc<Mutex<VecDeque<String>>>,
@@ -100,7 +108,10 @@ fn direct_key(vk: jint) -> Option<remotecore::Key> {
     Some(match vk {
         0x08 => Backspace, 0x09 => Tab, 0x0d => Enter, 0x1b => Escape, 0x2e => Delete,
         0x24 => Home, 0x23 => End, 0x21 => PageUp, 0x22 => PageDown,
-        0x25 => Left, 0x26 => Up, 0x27 => Right, 0x28 => Down, 0x5b => Windows,
+        0x25 => Left, 0x26 => Up, 0x27 => Right, 0x28 => Down, 0x5b | 0x5c => Windows,
+        0x10 | 0xa0 | 0xa1 => Shift, 0x11 | 0xa2 | 0xa3 => Control, 0x12 | 0xa4 | 0xa5 => Alt,
+        0x2d => Insert,
+        0x70..=0x7b => return remotecore::Key::function((vk - 0x6f) as u8),
         _ => return None,
     })
 }
@@ -153,6 +164,16 @@ pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_native
                 }
                 ClientEvent::ViewOnly(v) => format!("V:{}", v as u8),
                 ClientEvent::Closed(reason) => format!("X:{reason}"),
+                ClientEvent::Chat(ChatEvent::Message(text)) => format!("M:{text}"),
+                ClientEvent::Chat(ChatEvent::Typing(on)) => format!("T:{}", on as u8),
+                ClientEvent::Clipboard(text) => format!("P:{text}"),
+                ClientEvent::File(event) => match event {
+                    files::Event::Offer(o) => format!("O:{}{SEP}{}{SEP}{}", o.transfer_id, o.file_name, o.size),
+                    files::Event::Progress(id, bytes) => format!("G:{id}{SEP}{bytes}"),
+                    files::Event::Completed(id) => format!("D:{id}"),
+                    files::Event::Canceled(id) => format!("Z:{id}"),
+                    files::Event::Failed(id, reason) => format!("E:{id}{SEP}{reason}"),
+                },
                 _ => return,
             };
             queue.lock().unwrap().push_back(line);
@@ -206,7 +227,10 @@ pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_native
     env: JNIEnv, _: JClass, handle: jlong) -> jstring {
     if let Some(d) = direct(handle) {
         let line = match d.session.poll_event() {
-            None => return std::ptr::null_mut(),
+            None => match d.session.take_clipboard() {
+                Some(text) => format!("P:{text}"),
+                None => return std::ptr::null_mut(),
+            },
             Some(remotecore::Event::Status(s)) => format!("S:{s}"),
             Some(remotecore::Event::Connected { width, height }) => format!("C:{width}:{height}"),
             Some(remotecore::Event::Closed(reason)) => format!("X:{reason}"),
@@ -437,7 +461,7 @@ pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_native
 /// A Windows virtual key; `ch` is the character Windows reports with it (0 if none).
 #[no_mangle]
 pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeKey(
-    _: JNIEnv, _: JClass, handle: jlong, vk: jint, scan: jint, ch: jint, pressed: jboolean) {
+    _: JNIEnv, _: JClass, handle: jlong, vk: jint, scan: jint, ch: jint, pressed: jboolean, system: jboolean) {
     if let Some(d) = direct(handle) {
         if let Some(key) = direct_key(vk) { d.session.key(key, pressed != JNI_FALSE) }
         return;
@@ -446,8 +470,88 @@ pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_native
     if !s.mouse.lock().unwrap().binary_keyboard {
         return;
     }
-    let kind = if pressed != JNI_FALSE { KEY_DOWN } else { KEY_UP };
+    let kind = match (pressed != JNI_FALSE, system != JNI_FALSE) {
+        (true, false) => KEY_DOWN,
+        (false, false) => KEY_UP,
+        (true, true) => SYS_KEY_DOWN,
+        (false, true) => SYS_KEY_UP,
+    };
     send(s, vec![input::keyboard(kind, vk as u8, scan as u16, ch as u16, false)]);
+}
+
+/// Sends a chat message (UltraViewer only); false when it could not be sent.
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSendChat(
+    mut env: JNIEnv, _: JClass, handle: jlong, text: JString) -> jboolean {
+    let Some(s) = session(handle) else { return JNI_FALSE };
+    let text = string(&mut env, &text);
+    if s.session.send_chat(&text).is_ok() { JNI_TRUE } else { JNI_FALSE }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSendTyping(
+    _: JNIEnv, _: JClass, handle: jlong, typing: jboolean) {
+    if let Some(s) = session(handle) { let _ = s.session.send_typing(typing != JNI_FALSE); }
+}
+
+/// Whether the partner's clipboard text is delivered as `P:` events.
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSetClipboardSharing(
+    _: JNIEnv, _: JClass, handle: jlong, on: jboolean) {
+    if let Some(s) = session(handle) { s.session.set_clipboard_sharing(on != JNI_FALSE) }
+}
+
+/// Puts text on the other computer's clipboard (UltraViewer, or VNC).
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSendClipboard(
+    mut env: JNIEnv, _: JClass, handle: jlong, text: JString) -> jboolean {
+    let text = string(&mut env, &text);
+    if let Some(d) = direct(handle) {
+        d.session.send_clipboard(&text);
+        return JNI_TRUE;
+    }
+    let Some(s) = session(handle) else { return JNI_FALSE };
+    if s.session.send_clipboard(&text).is_ok() { JNI_TRUE } else { JNI_FALSE }
+}
+
+/// Offers a file; returns `id␟name␟size`, or null when it could not be offered.
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSendFile(
+    mut env: JNIEnv, _: JClass, handle: jlong, path: JString) -> jstring {
+    let Some(s) = session(handle) else { return std::ptr::null_mut() };
+    let path = string(&mut env, &path);
+    match s.session.send_file(std::path::Path::new(&path)) {
+        Ok(o) => env.new_string(format!("{}{SEP}{}{SEP}{}", o.transfer_id, o.file_name, o.size))
+            .map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
+        Err(e) => {
+            *LAST_ERROR.lock().unwrap() = e.to_string();
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// Accepts an offered file into `path` (which must not exist yet).
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeAcceptFile(
+    mut env: JNIEnv, _: JClass, handle: jlong, id: JString, path: JString) -> jboolean {
+    let Some(s) = session(handle) else { return JNI_FALSE };
+    let (id, path) = (string(&mut env, &id), string(&mut env, &path));
+    match s.session.accept_file(&id, std::path::Path::new(&path)) {
+        Ok(()) => JNI_TRUE,
+        Err(e) => {
+            *LAST_ERROR.lock().unwrap() = e.to_string();
+            JNI_FALSE
+        }
+    }
+}
+
+/// Declines an offer or stops a transfer in either direction.
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeCancelFile(
+    mut env: JNIEnv, _: JClass, handle: jlong, id: JString) {
+    let Some(s) = session(handle) else { return };
+    let id = string(&mut env, &id);
+    let _ = s.session.cancel_file(&id);
 }
 
 /// Disconnects and frees the session; the handle must not be used again.

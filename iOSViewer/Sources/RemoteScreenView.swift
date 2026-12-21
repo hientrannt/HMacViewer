@@ -1,3 +1,4 @@
+import GameController
 import UIKit
 
 /**
@@ -8,6 +9,11 @@ import UIKit
  hold-then-slide drags. Direct mode clicks where the finger lands. In both,
  two fingers scroll, pinch zooms around the cursor, and a zoomed view
  follows the cursor. Typing goes through UIKeyInput.
+
+ A mouse or trackpad (iPad, or a Bluetooth mouse on iPhone) points
+ directly: the remote cursor follows it, clicks and right clicks go through
+ as they are, and its wheel scrolls. Hardware keyboards send real key downs
+ and ups (with auto-repeat), so shortcuts such as Ctrl/⌘+C work.
  */
 final class RemoteScreenView: UIView, UIKeyInput {
     weak var model: SessionModel?
@@ -54,6 +60,11 @@ final class RemoteScreenView: UIView, UIKeyInput {
     private var lastDistance: CGFloat = 0
     private var lastFocusY: CGFloat = 0
     private var holdTimer: Timer?
+    /// Mouse buttons held per pointer touch (0 left, 1 right, 2 middle).
+    private var pointerButtons: [ObjectIdentifier: Int] = [:]
+    private var repeatTimers: [Int: Timer] = [:]
+    /// Presses handed to UIKit (system shortcuts), so their ends go there too.
+    private var systemPresses = Set<UIKeyboardHIDUsage>()
 
     private enum MultiMode { case undecided, scroll, pinch }
 
@@ -78,6 +89,40 @@ final class RemoteScreenView: UIView, UIKeyInput {
         cursorLayer.lineJoin = .round
         cursorLayer.actions = ["position": NSNull()]
         layer.addSublayer(cursorLayer)
+
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
+        hover.cancelsTouchesInView = false
+        addGestureRecognizer(hover)
+        let wheel = UIPanGestureRecognizer(target: self, action: #selector(wheelScrolled(_:)))
+        wheel.allowedScrollTypesMask = .all
+        wheel.allowedTouchTypes = []
+        wheel.cancelsTouchesInView = false
+        addGestureRecognizer(wheel)
+        addInteraction(UIPointerInteraction(delegate: self))
+        inputAssistantItem.leadingBarButtonGroups = []
+        inputAssistantItem.trailingBarButtonGroups = []
+        NotificationCenter.default.addObserver(self, selector: #selector(focusHardwareKeyboard),
+                                               name: .GCKeyboardDidConnect, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(releaseKeys),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { focusHardwareKeyboard() }
+    }
+
+    /// With a hardware keyboard the view takes key presses at once; no
+    /// on-screen keyboard appears for it.
+    @objc func focusHardwareKeyboard() {
+        guard window != nil, GCKeyboard.coalesced != nil, !isFirstResponder else { return }
+        becomeFirstResponder()
+    }
+
+    @objc private func releaseKeys() {
+        for timer in repeatTimers.values { timer.invalidate() }
+        repeatTimers = [:]
+        model?.releaseAllKeys()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -119,8 +164,8 @@ final class RemoteScreenView: UIView, UIKeyInput {
     }
 
     /// Pans a zoomed view so the cursor stays inside a margin of the screen.
-    private func followCursor() {
-        let margin = min(bounds.width, bounds.height) * 0.2
+    private func followCursor(margin fraction: CGFloat = 0.2) {
+        let margin = min(bounds.width, bounds.height) * fraction
         let p = CGPoint(x: origin.x + cursor.x * scale, y: origin.y + cursor.y * scale)
         if p.x < margin { pan.x += margin - p.x } else if p.x > bounds.width - margin { pan.x -= p.x - (bounds.width - margin) }
         if p.y < margin { pan.y += margin - p.y } else if p.y > bounds.height - margin { pan.y -= p.y - (bounds.height - margin) }
@@ -172,9 +217,83 @@ final class RemoteScreenView: UIView, UIKeyInput {
         layoutScreen()
     }
 
+    // MARK: Mouse and trackpad
+
+    @objc private func hovered(_ recognizer: UIHoverGestureRecognizer) {
+        guard recognizer.state == .began || recognizer.state == .changed else { return }
+        pointerMoved(to: recognizer.location(in: self))
+    }
+
+    private func pointerMoved(to point: CGPoint) {
+        guard image != nil else { return }
+        place(at: point)
+        model?.pointer(x: Int(cursor.x), y: Int(cursor.y))
+        // A cropped or zoomed screen scrolls when the pointer reaches its edge.
+        followCursor(margin: 0.03)
+        layoutScreen()
+    }
+
+    @objc private func wheelScrolled(_ recognizer: UIPanGestureRecognizer) {
+        guard recognizer.state == .changed else { return }
+        let delta = recognizer.translation(in: self).y
+        recognizer.setTranslation(.zero, in: self)
+        // About one wheel notch per 24 pt of trackpad travel or wheel turn.
+        model?.scroll(Double(delta / 24))
+    }
+
+    private func pointerButton(_ event: UIEvent?) -> Int {
+        guard let mask = event?.buttonMask else { return 0 }
+        if mask.contains(.secondary) { return 1 }
+        if mask.contains(.button(3)) { return 2 }
+        return 0
+    }
+
+    private func pointerBegan(_ touch: UITouch, _ event: UIEvent?) {
+        let button = pointerButton(event)
+        pointerButtons[ObjectIdentifier(touch)] = button
+        place(at: touch.location(in: self))
+        model?.button(button, pressed: true, x: Int(cursor.x), y: Int(cursor.y))
+        layoutScreen()
+    }
+
+    private func pointerEnded(_ touch: UITouch) {
+        guard let button = pointerButtons.removeValue(forKey: ObjectIdentifier(touch)) else { return }
+        place(at: touch.location(in: self))
+        model?.button(button, pressed: false, x: Int(cursor.x), y: Int(cursor.y))
+        layoutScreen()
+    }
+
     // MARK: Touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let pointer = touches.filter { $0.type == .indirectPointer }
+        for touch in pointer { pointerBegan(touch, event) }
+        let fingers = touches.subtracting(pointer)
+        if !fingers.isEmpty { fingersBegan(fingers) }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let pointer = touches.filter { $0.type == .indirectPointer }
+        if let touch = pointer.first { pointerMoved(to: touch.location(in: self)) }
+        let fingers = touches.subtracting(pointer)
+        if !fingers.isEmpty { fingersMoved(fingers) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let pointer = touches.filter { $0.type == .indirectPointer }
+        for touch in pointer { pointerEnded(touch) }
+        let fingers = touches.subtracting(pointer)
+        if !fingers.isEmpty { finish(fingers, cancelled: false) }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let pointer = touches.filter { $0.type == .indirectPointer }
+        for touch in pointer { pointerEnded(touch) }
+        let fingers = touches.subtracting(pointer)
+        if !fingers.isEmpty { finish(fingers, cancelled: true) }
+    }
+
+    private func fingersBegan(_ touches: Set<UITouch>) {
         self.touches.formUnion(touches)
         if self.touches.count == 1, !multiTouch {
             let t = touches.first!
@@ -214,7 +333,7 @@ final class RemoteScreenView: UIView, UIKeyInput {
         return (hypot(points[0].x - points[1].x, points[0].y - points[1].y), (points[0].y + points[1].y) / 2)
     }
 
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+    private func fingersMoved(_ touches: Set<UITouch>) {
         if multiTouch {
             guard self.touches.count >= 2 else { return }
             let (distance, focusY) = pairMetrics()
@@ -258,14 +377,6 @@ final class RemoteScreenView: UIView, UIKeyInput {
         lastPoint = p
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        finish(touches, cancelled: false)
-    }
-
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        finish(touches, cancelled: true)
-    }
-
     private func finish(_ ended: Set<UITouch>, cancelled: Bool) {
         let lastTouch = ended.first?.location(in: self) ?? lastPoint
         self.touches.subtract(ended)
@@ -305,5 +416,89 @@ final class RemoteScreenView: UIView, UIKeyInput {
 
     func deleteBackward() {
         model?.key(.backspace)
+    }
+
+    // MARK: Hardware keyboard
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        var system = Set<UIPress>()
+        for press in presses {
+            guard let key = press.key, let model, let mapped = HardwareKeyboard.key(key.keyCode),
+                  // ⌘V pastes this device's clipboard on the computer (see paste(_:)).
+                  !(key.modifierFlags.contains(.command) && key.charactersIgnoringModifiers.lowercased() == "v")
+            else {
+                system.insert(press)
+                if let code = press.key?.keyCode { systemPresses.insert(code) }
+                continue
+            }
+            let usage = key.keyCode.rawValue
+            model.hardwareKey(usage: usage, key: mapped, characters: key.characters,
+                              unmodified: key.charactersIgnoringModifiers, down: true)
+            if mapped.modifier == nil { startRepeat(usage) }
+        }
+        if !system.isEmpty { super.pressesBegan(system, with: event) }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        endPresses(presses, with: event, cancelled: false)
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        endPresses(presses, with: event, cancelled: true)
+    }
+
+    private func endPresses(_ presses: Set<UIPress>, with event: UIPressesEvent?, cancelled: Bool) {
+        var system = Set<UIPress>()
+        for press in presses {
+            guard let key = press.key, !systemPresses.contains(key.keyCode) else {
+                system.insert(press)
+                if let code = press.key?.keyCode { systemPresses.remove(code) }
+                continue
+            }
+            let usage = key.keyCode.rawValue
+            repeatTimers.removeValue(forKey: usage)?.invalidate()
+            if let mapped = HardwareKeyboard.key(key.keyCode) {
+                model?.hardwareKey(usage: usage, key: mapped, characters: "", unmodified: "", down: false)
+            }
+        }
+        guard !system.isEmpty else { return }
+        if cancelled { super.pressesCancelled(system, with: event) } else { super.pressesEnded(system, with: event) }
+    }
+
+    private func startRepeat(_ usage: Int) {
+        repeatTimers[usage]?.invalidate()
+        repeatTimers[usage] = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
+            self?.beginRepeating(usage)
+        }
+    }
+
+    private func beginRepeating(_ usage: Int) {
+        guard repeatTimers[usage] != nil else { return }
+        repeatTimers[usage] = Timer.scheduledTimer(withTimeInterval: 0.035, repeats: true) { [weak self] _ in
+            self?.repeatTick(usage)
+        }
+    }
+
+    private func repeatTick(_ usage: Int) {
+        model?.repeatKey(usage: usage)
+    }
+
+    // MARK: Clipboard
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        action == #selector(paste(_:)) && UIPasteboard.general.hasStrings
+    }
+
+    /// ⌘V or the edit menu: put this device's text on the computer and paste it there.
+    override func paste(_ sender: Any?) {
+        guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
+        model?.sendClipboard(text, paste: true)
+    }
+}
+
+extension RemoteScreenView: UIPointerInteractionDelegate {
+    /// The remote cursor is drawn instead of the iPad pointer.
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        .hidden()
     }
 }

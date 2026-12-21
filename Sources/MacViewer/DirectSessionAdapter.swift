@@ -58,6 +58,8 @@ final class DirectSessionAdapter: MacViewerSessionAdapter {
     private var pointer = (x: 0, y: 0)
     private var heldModifiers: Set<DirectKey> = []
     private var wheelRemainder = 0.0
+    private var clipboardSharing = false
+    private var protocolKind: DirectProtocol?
 
     func connect(partnerID: String, password: String) async throws -> AsyncThrowingStream<RemoteSessionEvent, Error> {
         disconnect()
@@ -72,17 +74,19 @@ final class DirectSessionAdapter: MacViewerSessionAdapter {
         let session = DirectSession(target: target, password: password,
                                     width: Int(size.width * scale), height: Int(size.height * scale))
         self.session = session
+        protocolKind = target.proto
         let pair = AsyncThrowingStream<RemoteSessionEvent, Error>.makeStream()
         output = pair.continuation
         poller = Task { [weak self] in
             var connected = false
             while !Task.isCancelled {
-                let batch = await Task.detached { () -> ([DirectEvent], CGImage?) in
+                let batch = await Task.detached { () -> ([DirectEvent], CGImage?, String?) in
                     var events: [DirectEvent] = []
                     while let event = session.pollEvent() { events.append(event) }
-                    return (events, session.copyFrame())
+                    return (events, session.copyFrame(), session.takeClipboard())
                 }.value
                 guard !Task.isCancelled, let self, self.session === session else { return }
+                if let text = batch.2, self.clipboardSharing { pair.continuation.yield(.clipboard(text)) }
                 for event in batch.0 {
                     switch event {
                     case let .status(message):
@@ -156,7 +160,22 @@ final class DirectSessionAdapter: MacViewerSessionAdapter {
         }
     }
 
-    /// Commands, chat, clipboard and audio are UltraViewer features; ignore them here.
+    /// VNC carries clipboard text; RDP's clipboard channel is not set up yet.
+    func setClipboardSharing(_ enabled: Bool) async throws {
+        guard session != nil, protocolKind == .vnc else {
+            throw NativeSessionError.unavailable("Clipboard sharing is unavailable for this connection.")
+        }
+        clipboardSharing = enabled
+    }
+
+    func sendClipboard(_ text: String) async throws {
+        guard let session, protocolKind == .vnc, clipboardSharing else {
+            throw NativeSessionError.unavailable("Clipboard sharing is unavailable for this connection.")
+        }
+        session.sendClipboard(text)
+    }
+
+    /// Commands, chat and audio are UltraViewer features; ignore them here.
     func sendCommand(_ message: RemoteControlCommands.Message, requiresControl: Bool) async throws {}
     func setComputerAudioEnabled(_ enabled: Bool) async throws {
         if enabled { throw NativeSessionError.unavailable("Computer audio is unavailable for VNC and RDP connections.") }
@@ -171,6 +190,8 @@ final class DirectSessionAdapter: MacViewerSessionAdapter {
             session.close()
         }
         session = nil
+        clipboardSharing = false
+        protocolKind = nil
         buttons = 0
         wheelRemainder = 0
         output?.finish()
@@ -199,7 +220,9 @@ final class DirectSessionAdapter: MacViewerSessionAdapter {
     private static let keys: [UInt16: DirectKey] = [
         36: .enter, 76: .enter, 48: .tab, 51: .backspace, 53: .escape, 117: .delete,
         115: .home, 119: .end, 116: .pageUp, 121: .pageDown,
-        123: .left, 124: .right, 125: .down, 126: .up,
+        123: .left, 124: .right, 125: .down, 126: .up, 114: .insert,
+        122: .f1, 120: .f2, 99: .f3, 118: .f4, 96: .f5, 97: .f6,
+        98: .f7, 100: .f8, 101: .f9, 109: .f10, 103: .f11, 111: .f12,
     ]
 
     /// US-layout characters for shortcuts, where AppKit's `characters` is a control code.

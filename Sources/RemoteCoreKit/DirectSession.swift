@@ -17,7 +17,13 @@ public enum DirectProtocol: Int32, CaseIterable, Sendable {
 /// Keys without a text equivalent. Raw values match RC_KEY_* in remotecore.h.
 public enum DirectKey: Int32, Sendable {
     case backspace, tab, enter, escape, delete, home, end, pageUp, pageDown
-    case left, up, right, down, windows, shift, control, alt
+    case left, up, right, down, windows, shift, control, alt, insert
+    case f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12
+
+    /// Function key `n` (1-12).
+    public static func function(_ n: Int) -> DirectKey? {
+        (1...12).contains(n) ? DirectKey(rawValue: DirectKey.f1.rawValue + Int32(n - 1)) : nil
+    }
 }
 
 public enum DirectEvent: Sendable {
@@ -176,6 +182,31 @@ public final class DirectSession: @unchecked Sendable {
         #if canImport(RemoteCoreFFI)
         guard !text.isEmpty else { return }
         withHandle { rc_text($0, text) }
+        #endif
+    }
+
+    /// Text the remote computer copied since the last call (VNC).
+    public func takeClipboard() -> String? {
+        #if canImport(RemoteCoreFFI)
+        lock.lock(); defer { lock.unlock() }
+        guard let handle else { return nil }
+        var buffer = [CChar](repeating: 0, count: 4096)
+        var needed = rc_take_clipboard(handle, &buffer, buffer.count)
+        if needed > buffer.count {
+            buffer = [CChar](repeating: 0, count: needed)
+            needed = rc_take_clipboard(handle, &buffer, buffer.count)
+        }
+        guard needed > 0, needed <= buffer.count else { return nil }
+        return String(decoding: buffer.prefix(needed - 1).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        #else
+        return nil
+        #endif
+    }
+
+    /// Puts text on the remote clipboard (VNC; RDP does not take it yet).
+    public func sendClipboard(_ text: String) {
+        #if canImport(RemoteCoreFFI)
+        withHandle { rc_send_clipboard($0, text) }
         #endif
     }
 
