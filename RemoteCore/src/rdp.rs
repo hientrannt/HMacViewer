@@ -133,6 +133,8 @@ async fn session(params: &ConnectParams, shared: &Shared, mut commands: Unbounde
                             type_char(ch, &mut out);
                         }
                     }
+                    // Needs the cliprdr virtual channel, which is not set up yet.
+                    Command::Clipboard(_) => {}
                 }
                 if !out.is_empty() && input.send(RdpInputEvent::FastPath(out)).is_err() {
                     break Err("The connection ended.".into());
@@ -158,6 +160,10 @@ fn scancode(key: Key) -> (u8, bool) {
         Key::Left => (0x4b, true), Key::Up => (0x48, true), Key::Right => (0x4d, true),
         Key::Down => (0x50, true), Key::Windows => (0x5b, true),
         Key::Shift => (0x2a, false), Key::Control => (0x1d, false), Key::Alt => (0x38, false),
+        Key::Insert => (0x52, true),
+        Key::F1 => (0x3b, false), Key::F2 => (0x3c, false), Key::F3 => (0x3d, false), Key::F4 => (0x3e, false),
+        Key::F5 => (0x3f, false), Key::F6 => (0x40, false), Key::F7 => (0x41, false), Key::F8 => (0x42, false),
+        Key::F9 => (0x43, false), Key::F10 => (0x44, false), Key::F11 => (0x57, false), Key::F12 => (0x58, false),
     }
 }
 

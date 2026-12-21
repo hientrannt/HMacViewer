@@ -1,6 +1,7 @@
 package io.github.hientrannt.hmacviewer
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -27,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var userField: EditText
     private lateinit var passwordField: EditText
     private lateinit var recentList: LinearLayout
+    private lateinit var rememberBox: CheckBox
     private var protocol = Protocol.ULTRAVIEWER
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +77,12 @@ class MainActivity : Activity() {
         column.addView(targetField)
         column.addView(userField)
         column.addView(passwordField)
+        rememberBox = CheckBox(this).apply {
+            text = getString(R.string.remember_password)
+            isChecked = getPreferences(MODE_PRIVATE).getBoolean(REMEMBER_KEY, true)
+            setOnCheckedChangeListener { _, on -> getPreferences(MODE_PRIVATE).edit().putBoolean(REMEMBER_KEY, on).apply() }
+        }
+        column.addView(rememberBox)
         column.addView(Button(this).apply {
             text = getString(R.string.connect); textSize = 18f
             setOnClickListener { connect() }
@@ -117,6 +126,8 @@ class MainActivity : Activity() {
         }
         val entry = Recent(protocol, if (protocol == Protocol.ULTRAVIEWER) target.filter { !it.isWhitespace() } else target, user)
         remember(entry)
+        if (rememberBox.isChecked && password.isNotEmpty()) PasswordStore.save(this, entry.encode(), password)
+        else PasswordStore.delete(this, entry.encode())
         startActivity(Intent(this, SessionActivity::class.java)
             .putExtra(SessionActivity.EXTRA_PROTOCOL, protocol.code)
             .putExtra(SessionActivity.EXTRA_ID, entry.target)
@@ -142,7 +153,10 @@ class MainActivity : Activity() {
         .split(',').mapNotNull(Recent::decode)
 
     private fun remember(entry: Recent) {
-        val list = (listOf(entry) + recent().filter { it != entry }).take(8)
+        val all = listOf(entry) + recent().filter { it != entry }
+        // Passwords of connections that fall off the list are not kept either.
+        all.drop(8).forEach { PasswordStore.delete(this, it.encode()) }
+        val list = all.take(8)
         getPreferences(MODE_PRIVATE).edit().putString(RECENT_KEY, list.joinToString(",") { it.encode() }).apply()
     }
 
@@ -153,21 +167,53 @@ class MainActivity : Activity() {
         recentList.addView(TextView(this).apply { text = getString(R.string.recent); setTextColor(Color.GRAY) })
         for (entry in list) {
             val shown = if (entry.protocol == Protocol.ULTRAVIEWER) entry.target.chunked(3).joinToString(" ") else entry.target
+            val saved = PasswordStore.has(this, entry.encode())
             recentList.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-                text = "${entry.protocol.label} · $shown" + if (entry.user.isNotEmpty()) " (${entry.user})" else ""
+                text = (if (saved) "🔑 " else "") + "${entry.protocol.label} · $shown" +
+                    if (entry.user.isNotEmpty()) " (${entry.user})" else ""
                 textSize = 16f; isAllCaps = false; gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setOnClickListener {
                     protocolGroup.check((0 until protocolGroup.childCount).map { protocolGroup.getChildAt(it) }
                         .first { it.tag == entry.protocol }.id)
                     targetField.setText(entry.target); userField.setText(entry.user)
-                    passwordField.text.clear(); passwordField.requestFocus()
+                    val password = PasswordStore.load(this@MainActivity, entry.encode())
+                    if (password != null) {
+                        passwordField.setText(password)
+                        connect()
+                    } else {
+                        passwordField.text.clear(); passwordField.requestFocus()
+                    }
                 }
+                setOnLongClickListener { forget(entry, saved); true }
             })
         }
+        recentList.addView(TextView(this).apply {
+            text = getString(R.string.recent_hint); setTextColor(Color.GRAY); textSize = 12f
+        })
+    }
+
+    private fun forget(entry: Recent, saved: Boolean) {
+        val options = listOfNotNull(
+            if (saved) getString(R.string.forget_password) else null,
+            getString(R.string.remove_recent),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(entry.target)
+            .setItems(options.toTypedArray()) { _, which ->
+                PasswordStore.delete(this, entry.encode())
+                if (options[which] == getString(R.string.remove_recent)) {
+                    val list = recent().filter { it != entry }
+                    getPreferences(MODE_PRIVATE).edit().putString(RECENT_KEY, list.joinToString(",") { it.encode() }).apply()
+                }
+                showRecent()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private companion object {
         const val RECENT_KEY = "recentIds"
+        const val REMEMBER_KEY = "rememberPassword"
     }
 }
 

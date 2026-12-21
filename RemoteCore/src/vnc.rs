@@ -62,6 +62,7 @@ impl Input {
                 let sym = text_keysym(ch);
                 [X11Event::KeyEvent((sym, true).into()), X11Event::KeyEvent((sym, false).into())]
             }).collect(),
+            Command::Clipboard(text) => vec![X11Event::CopyText(text)],
         }
     }
 }
@@ -73,6 +74,10 @@ fn keysym(key: Key) -> u32 {
         Key::Right => 0xff53, Key::Down => 0xff54, Key::PageUp => 0xff55, Key::PageDown => 0xff56,
         Key::End => 0xff57, Key::Windows => 0xffeb,
         Key::Shift => 0xffe1, Key::Control => 0xffe3, Key::Alt => 0xffe9,
+        Key::Insert => 0xff63,
+        Key::F1 => 0xffbe, Key::F2 => 0xffbf, Key::F3 => 0xffc0, Key::F4 => 0xffc1,
+        Key::F5 => 0xffc2, Key::F6 => 0xffc3, Key::F7 => 0xffc4, Key::F8 => 0xffc5,
+        Key::F9 => 0xffc6, Key::F10 => 0xffc7, Key::F11 => 0xffc8, Key::F12 => 0xffc9,
     }
 }
 
@@ -182,6 +187,7 @@ fn apply(shared: &Shared, event: VncEvent) -> Result<(), String> {
             });
             shared.mark_dirty();
         }
+        VncEvent::Text(text) => shared.remote_clipboard(text),
         VncEvent::Error(e) => return Err(format!("The VNC server reported an error: {e}")),
         _ => {}
     }

@@ -1,7 +1,36 @@
 import CoreGraphics
 import Foundation
 import RemoteCoreKit
+import UIKit
 import UltraViewerProtocol
+
+/// A chat line, or a file sent or received (state in `SessionModel.transfers`).
+struct ChatItem: Identifiable, Equatable {
+    let id = UUID()
+    let date = Date()
+    let text: String
+    let outgoing: Bool
+    var transferID: String?
+}
+
+struct FileTransfer: Equatable {
+    enum State: Equatable { case waiting, moving, done, canceled, failed(String) }
+    let name: String
+    let size: Int64
+    let outgoing: Bool
+    /// Received files: where the file is saved.
+    var url: URL?
+    var bytes: Int64 = 0
+    var state = State.waiting
+
+    var finished: Bool {
+        switch state {
+        case .done, .canceled, .failed: true
+        default: false
+        }
+    }
+    var fraction: Double { size > 0 ? min(1, Double(bytes) / Double(size)) : (state == .done ? 1 : 0) }
+}
 
 /// One remote session: connects through the UltraViewer relay, or directly by
 /// VNC/RDP (RemoteCore), publishes frames and status for the UI, and sends
@@ -18,6 +47,28 @@ final class SessionModel: ObservableObject {
         didSet { applyQuality() }
     }
 
+    // Chat, files and clipboard (UltraViewer; VNC has the clipboard only).
+    @Published private(set) var chat: [ChatItem] = []
+    @Published private(set) var transfers: [String: FileTransfer] = [:]
+    @Published private(set) var unreadChat = 0
+    @Published private(set) var peerTyping = false
+    /// Incoming file offers waiting for Accept/Decline, oldest first.
+    @Published private(set) var fileOffers: [FileTransferOffer] = []
+    /// Short message shown over the screen ("Copied from the computer"…).
+    @Published private(set) var notice: String?
+    @Published var chatVisible = false {
+        didSet { if chatVisible { unreadChat = 0 } }
+    }
+    /// The other computer's copied text lands on this device's clipboard.
+    @Published var clipboardSharing = UserDefaults.standard.object(forKey: "shareClipboard") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(clipboardSharing, forKey: "shareClipboard")
+            applyClipboardSharing()
+        }
+    }
+    private var noticeTask: Task<Void, Never>?
+    private var typingTask: Task<Void, Never>?
+
     private let session = UltraViewerRelaySession()
     private var reader: Task<Void, Never>?
     private var origin = (x: Int32(0), y: Int32(0))
@@ -33,6 +84,10 @@ final class SessionModel: ObservableObject {
     private var direct: DirectSession?
 
     var isDirect: Bool { direct != nil }
+    /// Chat and file transfer are UltraViewer features.
+    var supportsChat: Bool { direct == nil }
+    var supportsClipboard: Bool { direct == nil || directProtocol == .vnc }
+    private var directProtocol: DirectProtocol?
 
     /// `id` is an UltraViewer partner ID or a `DirectTarget.label` ("vnc://host").
     func connect(id: String, password: String, screenWidth: Int, screenHeight: Int) {
@@ -60,15 +115,17 @@ final class SessionModel: ObservableObject {
         guard DirectSession.isAvailable else { end(String(localized: "VNC and RDP are not included in this build.")); return }
         let direct = DirectSession(target: target, password: password, width: width, height: height)
         self.direct = direct
+        directProtocol = target.proto
         reader = Task {
             while !Task.isCancelled {
                 // Copy the frame off the main thread; it can be several megabytes.
-                let batch = await Task.detached { () -> ([DirectEvent], CGImage?) in
+                let batch = await Task.detached { () -> ([DirectEvent], CGImage?, String?) in
                     var events: [DirectEvent] = []
                     while let event = direct.pollEvent() { events.append(event) }
-                    return (events, direct.copyFrame())
+                    return (events, direct.copyFrame(), direct.takeClipboard())
                 }.value
                 guard !Task.isCancelled else { return }
+                if let text = batch.2 { receiveClipboard(text) }
                 for event in batch.0 {
                     switch event {
                     case let .status(text): status = text
@@ -85,6 +142,7 @@ final class SessionModel: ObservableObject {
     }
 
     func disconnect() {
+        releaseAllKeys()
         reader?.cancel()
         if let direct {
             direct.pointer(x: Int(position.x), y: Int(position.y), buttons: 0)
@@ -100,6 +158,10 @@ final class SessionModel: ObservableObject {
     private func end(_ reason: String) {
         if case .ended = phase { return }
         phase = .ended(reason)
+        for (id, transfer) in transfers where !transfer.finished {
+            transfers[id]?.state = .failed(String(localized: "The connection ended."))
+        }
+        fileOffers = []
     }
 
     private func handle(_ event: UltraViewerRelaySession.Event) {
@@ -114,12 +176,202 @@ final class SessionModel: ObservableObject {
             applyQuality()
             command(RemoteControlCommands.wallpaper(visible: false))
             command(RemoteControlCommands.cursorPositions(enabled: true))
+            applyClipboardSharing()
         case let .frame(latest):
             if let next = latest.take()?.makeCGImage() { image = next }
         case let .inputPermission(allowed):
             viewOnly = !allowed
+        case let .chat(text):
+            peerTyping = false
+            chat.append(ChatItem(text: text, outgoing: false))
+            if !chatVisible {
+                unreadChat += 1
+                show(String(localized: "Message: \(text)"))
+            }
+        case let .typing(active):
+            peerTyping = active
+        case let .clipboard(text):
+            receiveClipboard(text)
+        case let .fileOffer(offer):
+            fileOffers.append(offer)
+        case let .fileProgress(id, bytes):
+            transfers[id]?.bytes = bytes
+            if transfers[id]?.state == .waiting { transfers[id]?.state = .moving }
+        case let .fileCompleted(id):
+            guard var transfer = transfers[id] else { break }
+            transfer.state = .done
+            transfer.bytes = transfer.size
+            transfers[id] = transfer
+            show(transfer.outgoing ? String(localized: "Sent \(transfer.name)")
+                                   : String(localized: "Received \(transfer.name)"))
+        case let .fileCanceled(id):
+            transfers[id]?.state = .canceled
+            fileOffers.removeAll { $0.transferID == id }
+        case let .fileFailed(id, reason):
+            transfers[id]?.state = .failed(reason)
+            fileOffers.removeAll { $0.transferID == id }
         default:
             break
+        }
+    }
+
+    // MARK: Notices, chat, files, clipboard
+
+    func show(_ text: String) {
+        notice = text
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    func sendChat(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, phase == .connected, direct == nil else { return }
+        let session = session
+        Task {
+            do {
+                try await session.sendChat(text)
+                chat.append(ChatItem(text: text, outgoing: true))
+            } catch {
+                show(String(localized: "The message could not be sent."))
+            }
+        }
+    }
+
+    /// Tells the other side this user is typing; stops after a pause.
+    func draftChanged(_ draft: String) {
+        guard direct == nil, phase == .connected else { return }
+        typingTask?.cancel()
+        let session = session, typing = !draft.isEmpty
+        typingTask = Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            try? await session.sendTyping(typing)
+        }
+    }
+
+    /// Sends a picked file. It is copied first: the picker's URL is only
+    /// readable for a moment, and the transfer reads it part by part.
+    func sendFile(_ picked: URL) {
+        guard direct == nil, phase == .connected else { return }
+        let scoped = picked.startAccessingSecurityScopedResource()
+        defer { if scoped { picked.stopAccessingSecurityScopedResource() } }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Outgoing/\(UUID().uuidString)")
+        let copy = folder.appendingPathComponent(picked.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: picked, to: copy)
+        } catch {
+            show(String(localized: "The file could not be read."))
+            return
+        }
+        let size = (try? copy.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
+        let session = session
+        Task {
+            do {
+                let offer = try await session.sendFile(copy)
+                transfers[offer.transferID] = FileTransfer(name: offer.fileName, size: offer.size == 0 ? size : offer.size,
+                                                           outgoing: true)
+                chat.append(ChatItem(text: offer.fileName, outgoing: true, transferID: offer.transferID))
+                show(String(localized: "Waiting for the other computer to accept \(offer.fileName)…"))
+            } catch {
+                show(String(localized: "The file could not be sent."))
+            }
+        }
+    }
+
+    /// Received files go to the app's Documents/Received folder (Files app →
+    /// On My iPhone → HMacViewer).
+    func acceptFile(_ offer: FileTransferOffer) {
+        fileOffers.removeAll { $0.transferID == offer.transferID }
+        guard direct == nil else { return }
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let folder = documents.appendingPathComponent("Received", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let safeName = offer.fileName.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+        let base = (safeName as NSString).deletingPathExtension, ext = (safeName as NSString).pathExtension
+        var destination = folder.appendingPathComponent(safeName.isEmpty ? "file" : safeName)
+        var n = 2
+        while FileManager.default.fileExists(atPath: destination.path) {
+            destination = folder.appendingPathComponent(ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)")
+            n += 1
+        }
+        transfers[offer.transferID] = FileTransfer(name: offer.fileName, size: offer.size, outgoing: false,
+                                                   url: destination, state: .moving)
+        chat.append(ChatItem(text: offer.fileName, outgoing: false, transferID: offer.transferID))
+        let session = session, target = destination
+        Task {
+            do { try await session.acceptFile(offer.transferID, to: target) }
+            catch { transfers[offer.transferID]?.state = .failed(error.localizedDescription) }
+        }
+    }
+
+    func declineFile(_ offer: FileTransferOffer) {
+        fileOffers.removeAll { $0.transferID == offer.transferID }
+        let session = session
+        Task { try? await session.cancelFile(offer.transferID) }
+    }
+
+    func cancelTransfer(_ id: String) {
+        transfers[id]?.state = .canceled
+        let session = session
+        Task { try? await session.cancelFile(id) }
+    }
+
+    private func applyClipboardSharing() {
+        guard phase == .connected, direct == nil else { return }
+        let session = session, enabled = clipboardSharing
+        Task { try? await session.setClipboardSharing(enabled) }
+    }
+
+    private func receiveClipboard(_ text: String) {
+        guard clipboardSharing, !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        show(String(localized: "Copied from the computer — paste it on this device."))
+    }
+
+    /// Puts this device's text on the other computer's clipboard and, with
+    /// `paste`, presses Ctrl+V there.
+    func sendClipboard(_ text: String, paste: Bool) {
+        guard !text.isEmpty, phase == .connected, !viewOnly || !paste else { return }
+        if !clipboardSharing { clipboardSharing = true }
+        if let direct {
+            guard directProtocol == .vnc else {
+                // RDP has no clipboard channel yet: type the text instead.
+                if paste { direct.text(text) }
+                return
+            }
+            direct.sendClipboard(text)
+            if paste {
+                // ⌘V on a hardware keyboard already holds Control there.
+                if holds(.control) { direct.text("v") }
+                else { direct.key(.control, down: true); direct.text("v"); direct.key(.control, down: false) }
+            }
+            show(String(localized: "Sent to the computer's clipboard."))
+            return
+        }
+        let session = session
+        Task {
+            do {
+                try? await session.setClipboardSharing(true)
+                try await session.sendClipboard(text)
+                show(paste ? String(localized: "Pasted on the computer.")
+                           : String(localized: "Sent to the computer's clipboard."))
+                guard paste else { return }
+                // Let Windows take the clipboard before Ctrl+V reads it.
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                let strokes: [(WindowsKey, Bool)] = holds(.control)
+                    ? [(.vKey, true), (.vKey, false)]
+                    : [(.ctrlKey, true), (.vKey, true), (.vKey, false), (.ctrlKey, false)]
+                for (key, down) in strokes {
+                    sendWindowsKey(key, down: down, character: 0, system: false)
+                }
+            } catch {
+                show(String(localized: "The clipboard could not be sent."))
+            }
         }
     }
 
@@ -209,6 +461,83 @@ final class SessionModel: ObservableObject {
             enqueue(KeyboardMessage(kind: kind, virtualKey: key.virtualKey, scanCode: key.scanCode,
                                     character: key.character, capsLockOn: false).encode())
         }
+    }
+
+    // MARK: Hardware keyboard
+
+    private struct HeldKey {
+        let key: WindowsKey
+        let character: UInt16
+        let system: Bool
+        let text: String?
+    }
+    private var heldKeys: [Int: HeldKey] = [:]
+
+    private func holds(_ modifier: WindowsKey.Modifier) -> Bool {
+        heldKeys.values.contains { $0.key.modifier == modifier }
+    }
+
+    /// A physical key went down or up. `characters` is what the key types with
+    /// the current modifiers, `unmodified` without them.
+    func hardwareKey(usage: Int, key: WindowsKey, characters: String, unmodified: String, down: Bool) {
+        if !down {
+            guard let held = heldKeys.removeValue(forKey: usage) else { return }
+            release(held)
+            return
+        }
+        if let held = heldKeys[usage] { release(held) }
+        let shortcut = holds(.control) || holds(.alt)
+        let printable = characters.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7f
+            && !(0xf700...0xf8ff).contains($0.value) }
+        var character: UInt16 = 0
+        if !shortcut, key.modifier == nil {
+            if let control = key.control { character = control }
+            else if key.text, printable, characters.utf16.count == 1, let unit = characters.utf16.first { character = unit }
+        }
+        var text: String?
+        if key.direct == nil, key.modifier == nil, key.text {
+            text = shortcut ? unmodified.lowercased() : (printable ? characters : nil)
+        }
+        let held = HeldKey(key: key, character: character, system: key.modifier == .alt || holds(.alt), text: text)
+        heldKeys[usage] = held
+        press(held)
+    }
+
+    /// Auto-repeat while a key stays down (Windows only repeats real keyboards).
+    func repeatKey(usage: Int) {
+        guard let held = heldKeys[usage], held.key.modifier == nil else { return }
+        press(held)
+    }
+
+    func releaseAllKeys() {
+        let held = heldKeys
+        heldKeys = [:]
+        for value in held.values where value.key.modifier == nil { release(value) }
+        for value in held.values where value.key.modifier != nil { release(value) }
+    }
+
+    private func press(_ held: HeldKey) {
+        if let direct {
+            if let key = held.key.direct { direct.key(key, down: true) }
+            else if let text = held.text, !text.isEmpty { direct.text(text) }
+            return
+        }
+        sendWindowsKey(held.key, down: true, character: held.character, system: held.system)
+    }
+
+    private func release(_ held: HeldKey) {
+        if let direct {
+            if let key = held.key.direct { direct.key(key, down: false) }
+            return
+        }
+        sendWindowsKey(held.key, down: false, character: held.character, system: held.system)
+    }
+
+    private func sendWindowsKey(_ key: WindowsKey, down: Bool, character: UInt16, system: Bool) {
+        guard keyboardSupported else { return }
+        let kind: KeyboardMessage.Kind = system ? (down ? .systemKeyDown : .systemKeyUp) : (down ? .keyDown : .keyUp)
+        enqueue(KeyboardMessage(kind: kind, virtualKey: key.virtualKey, scanCode: key.scanCode,
+                                character: character, capsLockOn: false).encode())
     }
 
     private func enqueue(_ payload: Data) {

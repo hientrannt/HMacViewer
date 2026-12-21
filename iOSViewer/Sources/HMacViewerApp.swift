@@ -14,6 +14,9 @@ struct ConnectView: View {
     @AppStorage("recentIDs") private var recentStorage = ""
     @AppStorage("connectionKind") private var kind = Kind.ultraViewer
     @AppStorage("directUser") private var user = ""
+    @AppStorage("rememberPassword") private var remember = true
+    /// Bumped when saved passwords change so the recent list redraws.
+    @State private var savedRevision = 0
     @State private var id = ""
     @State private var password = ""
     @State private var session: SessionRequest?
@@ -75,25 +78,47 @@ struct ConnectView: View {
                             .textInputAutocapitalization(.never).autocorrectionDisabled().font(.title3)
                     }
                     SecureField("Password", text: $password).font(.title3).focused($passwordFocused)
+                        .textContentType(.password)
                         .submitLabel(.go).onSubmit(connect)
+                    Toggle("Remember password", isOn: $remember)
                     Button(action: connect) {
                         Text("Connect").font(.headline).frame(maxWidth: .infinity)
                     }
                 }
                 if !recent.isEmpty {
-                    Section("Recent") {
+                    Section {
                         ForEach(recent, id: \.self) { item in
+                            let saved = savedRevision >= 0 && PasswordStore.password(for: item) != nil
                             Button { select(item) } label: {
-                                if DirectTarget(label: item) != nil {
-                                    Text(item).font(.body.monospaced())
-                                } else {
-                                    Text(stride(from: 0, to: item.count, by: 3).map { start -> String in
-                                        let s = item.index(item.startIndex, offsetBy: start)
-                                        return String(item[s..<(item.index(s, offsetBy: 3, limitedBy: item.endIndex) ?? item.endIndex)])
-                                    }.joined(separator: " ")).font(.title3.monospacedDigit())
+                                HStack {
+                                    if DirectTarget(label: item) != nil {
+                                        Text(item).font(.body.monospaced())
+                                    } else {
+                                        Text(stride(from: 0, to: item.count, by: 3).map { start -> String in
+                                            let s = item.index(item.startIndex, offsetBy: start)
+                                            return String(item[s..<(item.index(s, offsetBy: 3, limitedBy: item.endIndex) ?? item.endIndex)])
+                                        }.joined(separator: " ")).font(.title3.monospacedDigit())
+                                    }
+                                    Spacer()
+                                    if saved { Image(systemName: "key.fill").foregroundStyle(.secondary) }
+                                }
+                            }
+                            .swipeActions {
+                                Button(role: .destructive) { forget(item, keepRecent: false) } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                if saved {
+                                    Button { forget(item, keepRecent: true) } label: {
+                                        Label("Forget password", systemImage: "key.slash")
+                                    }
+                                    .tint(.orange)
                                 }
                             }
                         }
+                    } header: {
+                        Text("Recent")
+                    } footer: {
+                        Text("Tap a connection with a saved password to connect at once. Swipe left to forget it.")
                     }
                 }
                 Section {
@@ -120,7 +145,19 @@ struct ConnectView: View {
             kind = .ultraViewer
             id = item
         }
-        passwordFocused = true
+        if let saved = PasswordStore.password(for: item) {
+            password = saved
+            connect()
+        } else {
+            password = ""
+            passwordFocused = true
+        }
+    }
+
+    private func forget(_ item: String, keepRecent: Bool) {
+        PasswordStore.delete(for: item)
+        if !keepRecent { recentStorage = recent.filter { $0 != item }.joined(separator: ",") }
+        savedRevision += 1
     }
 
     private func connect() {
@@ -134,7 +171,12 @@ struct ConnectView: View {
             partner = id.filter { !$0.isWhitespace }
             guard !partner.isEmpty, partner.allSatisfy(\.isNumber), !password.isEmpty else { invalid = true; return }
         }
-        recentStorage = ([partner] + recent.filter { $0 != partner }).prefix(5).joined(separator: ",")
+        let kept = [partner] + recent.filter { $0 != partner }
+        // Passwords of connections that fall off the list are not kept either.
+        for dropped in kept.dropFirst(8) { PasswordStore.delete(for: dropped) }
+        recentStorage = kept.prefix(8).joined(separator: ",")
+        if remember, !password.isEmpty { PasswordStore.save(password, for: partner) } else { PasswordStore.delete(for: partner) }
+        savedRevision += 1
         session = SessionRequest(partner: partner, password: password)
     }
 }

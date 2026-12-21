@@ -8,8 +8,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.os.SystemClock
 import android.text.InputType
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewConfiguration
@@ -28,6 +31,9 @@ interface RemoteInputSink {
     fun scroll(steps: Float)
     fun text(text: String)
     fun key(key: RemoteKey)
+    /** A physical keyboard key. [text] is what VNC/RDP type for it, [ch] the
+     *  character Windows reports, [system] whether Alt is held. */
+    fun hardwareKey(key: WinKey, down: Boolean, text: String?, ch: Int, system: Boolean)
 }
 
 /**
@@ -38,6 +44,10 @@ interface RemoteInputSink {
  * right-clicks, press-and-hold then slide drags. Direct mode clicks where the
  * finger touches. In both, two fingers scroll, pinch zooms around the cursor,
  * and a zoomed view follows the cursor.
+ *
+ * A mouse or touchpad (Samsung DeX, Bluetooth) points directly: the remote
+ * cursor follows it, its buttons click and its wheel scrolls. Hardware
+ * keyboards send real key downs and ups, so shortcuts like Ctrl+C work.
  */
 class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : View(context) {
     var bitmap: Bitmap? = null
@@ -83,6 +93,9 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
     private var lastFocusY = 0f
     private var scaled = false
     private var composing = ""
+    /** Hardware keys held: Windows character and Alt state from the key down. */
+    private val heldKeys = HashMap<Int, Pair<Int, Boolean>>()
+    private val mouseButtons = HashSet<Int>()
 
     private val holdStart = Runnable {
         if (moved || multiTouch) return@Runnable
@@ -124,10 +137,10 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
     }
 
     /** Pans a zoomed view so the cursor stays inside a margin of the screen. */
-    private fun followCursor() {
+    private fun followCursor(fraction: Float = 0.2f) {
         val b = bitmap ?: return
         val s = scale(b)
-        val margin = min(width, height) * 0.2f
+        val margin = min(width, height) * fraction
         val x = originX(b) + cursorX * s
         val y = originY(b) + cursorY * s
         if (x < margin) panX += margin - x else if (x > width - margin) panX -= x - (width - margin)
@@ -202,7 +215,69 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
         }
     })
 
+    // Mouse and touchpad.
+
+    private fun isMouse(event: MotionEvent) =
+        event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE || event.isFromSource(InputDevice.SOURCE_MOUSE)
+
+    private fun pointTo(x: Float, y: Float) {
+        if (bitmap == null) return
+        placeCursor(x, y)
+        sink.pointer(cursorX.toInt(), cursorY.toInt())
+        // A cropped or zoomed screen scrolls when the pointer reaches its edge.
+        followCursor(0.03f)
+        invalidate()
+    }
+
+    private fun mouseButton(actionButton: Int) = when (actionButton) {
+        MotionEvent.BUTTON_SECONDARY, MotionEvent.BUTTON_STYLUS_PRIMARY -> 1
+        MotionEvent.BUTTON_TERTIARY -> 2
+        else -> 0
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!isMouse(event) && !event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) return super.onGenericMotionEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> pointTo(event.x, event.y)
+            MotionEvent.ACTION_SCROLL -> {
+                val v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                if (v != 0f) sink.scroll(v)
+            }
+            MotionEvent.ACTION_BUTTON_PRESS -> {
+                val b = mouseButton(event.actionButton)
+                mouseButtons.add(b)
+                pointTo(event.x, event.y)
+                sink.button(b, true, cursorX.toInt(), cursorY.toInt())
+            }
+            MotionEvent.ACTION_BUTTON_RELEASE -> {
+                val b = mouseButton(event.actionButton)
+                if (mouseButtons.remove(b)) {
+                    placeCursor(event.x, event.y)
+                    sink.button(b, false, cursorX.toInt(), cursorY.toInt())
+                }
+            }
+            else -> return super.onGenericMotionEvent(event)
+        }
+        return true
+    }
+
+    /** The remote cursor is drawn instead of the system pointer. */
+    override fun onResolvePointerIcon(event: MotionEvent, pointerIndex: Int): PointerIcon? =
+        if (isMouse(event)) PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL)
+        else super.onResolvePointerIcon(event, pointerIndex)
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isMouse(event)) {
+            // Buttons arrive as ACTION_BUTTON_PRESS/RELEASE; this is the drag.
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> pointTo(event.x, event.y)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    for (b in mouseButtons) sink.button(b, false, cursorX.toInt(), cursorY.toInt())
+                    mouseButtons.clear()
+                }
+            }
+            return true
+        }
         scaler.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -326,7 +401,58 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) return super.onKeyDown(keyCode, event)
+        if (hardwareKey(event, true)) return true
         return typeKey(event) || super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) return super.onKeyUp(keyCode, event)
+        if (hardwareKey(event, false)) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun isHardwareKeyboard(event: KeyEvent): Boolean {
+        val device = event.device ?: return false
+        return !device.isVirtual && event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD &&
+            device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+    }
+
+    /** Physical keys go as Windows key downs/ups (held keys repeat as Android repeats them). */
+    private fun hardwareKey(event: KeyEvent, down: Boolean): Boolean {
+        if (!isHardwareKeyboard(event)) return false
+        val key = WinKey.of(event.keyCode) ?: return false
+        if (!down) {
+            val (ch, system) = heldKeys.remove(event.keyCode) ?: return true
+            sink.hardwareKey(key, false, null, ch, system)
+            return true
+        }
+        val shortcut = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
+        val unicode = event.unicodeChar
+        val printable = unicode >= 0x20 && unicode != 0x7f
+        val ch = when {
+            key.isModifier || shortcut -> 0
+            key.ch != 0 -> key.ch
+            key.text && printable && unicode < 0x10000 -> unicode
+            else -> 0
+        }
+        val text = when {
+            key.isDirectKey || !key.text -> null
+            shortcut -> event.getUnicodeChar(0).takeIf { it > 0 }?.let { String(Character.toChars(it)).lowercase() }
+            printable -> String(Character.toChars(unicode))
+            else -> null
+        }
+        val system = key.isAlt || event.isAltPressed
+        heldKeys[event.keyCode] = ch to system
+        sink.hardwareKey(key, true, text, ch, system)
+        return true
+    }
+
+    /** Lets go of every held key and button (focus lost, app in background). */
+    fun releaseAll() {
+        for ((code, held) in heldKeys) WinKey.of(code)?.let { sink.hardwareKey(it, false, null, held.first, held.second) }
+        heldKeys.clear()
+        for (b in mouseButtons) sink.button(b, false, cursorX.toInt(), cursorY.toInt())
+        mouseButtons.clear()
     }
 
     private fun typeKey(event: KeyEvent): Boolean {

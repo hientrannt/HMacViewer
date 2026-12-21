@@ -54,6 +54,15 @@ pub enum Key {
     Left, Up, Right, Down, Windows,
     /// Modifiers, held while other keys or text go out (shortcuts).
     Shift, Control, Alt,
+    Insert, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+}
+
+impl Key {
+    /// Function key `n` (1-12).
+    pub fn function(n: u8) -> Option<Key> {
+        use Key::*;
+        [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12].get((n as usize).checked_sub(1)?).copied()
+    }
 }
 
 /// Mouse buttons as a bit mask.
@@ -109,6 +118,8 @@ pub(crate) enum Command {
     Scroll(f32),
     Key(Key, bool),
     Text(String),
+    /// This device's clipboard text for the remote computer.
+    Clipboard(String),
     Close,
 }
 
@@ -118,6 +129,8 @@ pub(crate) struct Shared {
     pub(crate) frame: Mutex<Frame>,
     dirty: AtomicBool,
     closed: AtomicBool,
+    /// The remote computer's newest clipboard text, until taken.
+    clipboard: Mutex<Option<String>>,
 }
 
 impl Shared {
@@ -127,6 +140,10 @@ impl Shared {
 
     pub(crate) fn status(&self, text: impl Into<String>) {
         self.event(Event::Status(text.into()));
+    }
+
+    pub(crate) fn remote_clipboard(&self, text: String) {
+        *self.clipboard.lock().unwrap() = Some(text);
     }
 
     pub(crate) fn mark_dirty(&self) {
@@ -206,6 +223,21 @@ impl Session {
 
     pub fn text(&self, text: &str) {
         let _ = self.commands.send(Command::Text(text.to_string()));
+    }
+
+    /// Puts text on the remote clipboard (VNC; RDP ignores it for now).
+    pub fn send_clipboard(&self, text: &str) {
+        let _ = self.commands.send(Command::Clipboard(text.to_string()));
+    }
+
+    /// Clipboard text the remote computer copied since the last call.
+    pub fn take_clipboard(&self) -> Option<String> {
+        self.shared.clipboard.lock().unwrap().take()
+    }
+
+    /// Puts back text taken with `take_clipboard` unless newer text arrived.
+    pub(crate) fn shared_clipboard_restore(&self, text: String) {
+        self.shared.clipboard.lock().unwrap().get_or_insert(text);
     }
 
     pub fn close(&self) {
