@@ -59,7 +59,12 @@ class SecurityCheckDialog(private val activity: Activity, private val url: Strin
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(note)
-            addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (300 * dp).toInt()))
+            // The page must fit between the title, the note and the buttons, or
+            // its lower part (the "try another way" link) ends up under the
+            // buttons where it cannot be reached; inside its own height it scrolls.
+            val screen = activity.resources.displayMetrics.heightPixels / dp
+            val height = (screen - 270).coerceIn(140f, 420f)
+            addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (height * dp).toInt()))
         }
         dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.security_check)
