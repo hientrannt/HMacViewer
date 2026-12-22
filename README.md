@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/images/hmacviewer-logo.svg" width="128" alt="Biểu tượng HMacViewer">
+<img src="docs/images/hmacviewer-logo.svg" width="128" alt="Biểu tượng HViewer">
 
-# HMacViewer
+# HViewer
 
 **Dùng UltraViewer ngay trên máy Mac: điều khiển máy khác hoặc cho người khác truy cập máy Mac của bạn.**
 
 **Tiếng Việt** · [English](README.en.md)
 
-### [Tải về HMacViewer cho macOS](https://github.com/hientrannt/HMacViewer/releases/latest)
+### [Tải về HViewer cho macOS](https://github.com/hientrannt/HMacViewer/releases/latest)
 
 Bản mới nhất, macOS 12 trở lên · [LinuxViewer cho Linux](#linux-linuxviewer-thử-nghiệm)
 
@@ -18,21 +18,21 @@ Bản mới nhất, macOS 12 trở lên · [LinuxViewer cho Linux](#linux-linuxv
 ![Platform](https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 
-<img src="docs/images/main-window-vi.png" width="820" alt="Giao diện chính của HMacViewer">
+<img src="docs/images/main-window-vi.png" width="820" alt="Giao diện chính của HViewer">
 
 </div>
 
 ---
 
-> HMacViewer là bản tùy biến của [MacViewer](https://github.com/DeanOpen/MacViewer) (DeanOpen, giấy phép MIT), với logo và tên ứng dụng mới.
+> HViewer là bản tùy biến của [MacViewer](https://github.com/DeanOpen/MacViewer) (DeanOpen, giấy phép MIT), với logo và tên ứng dụng mới.
 
-[UltraViewer](https://ultraviewer.net/vi/) chỉ có bản cho Windows. HMacViewer là ứng dụng macOS thuần, giúp
-bạn kết nối tới máy đang chạy UltraViewer (hoặc HMacViewer), và cho phép người
+[UltraViewer](https://ultraviewer.net/vi/) chỉ có bản cho Windows. HViewer là ứng dụng macOS thuần, giúp
+bạn kết nối tới máy đang chạy UltraViewer (hoặc HViewer), và cho phép người
 khác điều khiển máy Mac của bạn khi bạn đồng ý. Ứng dụng viết bằng
 SwiftUI/AppKit, không cần Wine và không chạy bất kỳ file `.exe` nào của Windows.
 
 > [!IMPORTANT]
-> HMacViewer là dự án cá nhân, mã nguồn mở, **không phải** sản phẩm chính thức
+> HViewer là dự án cá nhân, mã nguồn mở, **không phải** sản phẩm chính thức
 > của UltraViewer và không liên quan gì đến đội ngũ phát triển UltraViewer.
 > Chỉ kết nối tới những máy mà bạn được phép truy cập.
 
@@ -96,20 +96,20 @@ brew install --cask deanopen/tap/macviewer
 
 Hoặc cài thủ công:
 
-1. Vào trang [**Tải về**](https://github.com/hientrannt/HMacViewer/releases/latest) và tải file `HMacViewer-<phiên bản>.dmg`.
-2. Mở file DMG, kéo **HMacViewer** thả vào thư mục **Applications**.
-3. Mở HMacViewer từ Launchpad hoặc thư mục Applications.
+1. Vào trang [**Tải về**](https://github.com/hientrannt/HMacViewer/releases/latest) và tải file `HViewer-<phiên bản>.dmg`.
+2. Mở file DMG, kéo **HViewer** thả vào thư mục **Applications**.
+3. Mở HViewer từ Launchpad hoặc thư mục Applications.
 
-Khi có bản mới, HMacViewer hiện nút **Cập nhật lên …** trên thanh tiêu đề. Bấm
+Khi có bản mới, HViewer hiện nút **Cập nhật lên …** trên thanh tiêu đề. Bấm
 vào, xem có gì mới, rồi bấm **Cập nhật và khởi động lại**: ứng dụng tự tải về,
-kiểm tra chữ ký, cài đặt và mở lại. Bạn cũng có thể chọn **HMacViewer → Kiểm tra
+kiểm tra chữ ký, cài đặt và mở lại. Bạn cũng có thể chọn **HViewer → Kiểm tra
 bản cập nhật…** trên thanh menu.
 
-Nếu macOS báo không mở được ứng dụng, hãy nhấp chuột phải vào HMacViewer, chọn
+Nếu macOS báo không mở được ứng dụng, hãy nhấp chuột phải vào HViewer, chọn
 **Open** rồi bấm **Open** lần nữa. Hoặc chạy lệnh:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/HMacViewer.app
+xattr -dr com.apple.quarantine /Applications/HViewer.app
 ```
 
 ## Hướng dẫn sử dụng
@@ -127,7 +127,7 @@ hướng dẫn để bật quyền:
 | Trợ năng | Người kia điều khiển được chuột và bàn phím |
 
 Gửi ID và mật khẩu của máy Mac cho người kia, rồi bấm đồng ý khi có yêu cầu
-kết nối. Nếu macOS yêu cầu, hãy tắt và mở lại HMacViewer sau khi bật quyền Ghi
+kết nối. Nếu macOS yêu cầu, hãy tắt và mở lại HViewer sau khi bật quyền Ghi
 màn hình.
 
 Trong mục **Màn hình chia sẻ**, chọn một màn hình hoặc **Tất cả màn hình**.
@@ -146,15 +146,15 @@ Chat và truyền file hoạt động ở cả hai chiều kết nối. File đ�
 sau khi bấm **Lưu** và không ghi đè file có sẵn. Trường tên file của UltraViewer
 gốc dùng bảng mã ANSI trên Windows nhưng không báo bảng mã cho bên nhận.
 Khi Mac chia sẻ, tên có dấu được đổi sang tên ASCII tương ứng; khi nhận trường
-tên cũ này, HMacViewer thử UTF-8 rồi Windows-1252. Nội dung file vẫn được truyền
+tên cũ này, HViewer thử UTF-8 rồi Windows-1252. Nội dung file vẫn được truyền
 dưới dạng nhị phân.
 
 ## Dùng với trợ lý AI (MCP)
 
-HMacViewer có sẵn MCP server. Nhờ đó các ứng dụng AI và trợ lý lập trình có thể
+HViewer có sẵn MCP server. Nhờ đó các ứng dụng AI và trợ lý lập trình có thể
 xem màn hình máy kia và dùng chuột, bàn phím trong phiên kết nối bạn đã mở.
 
-1. Mở **HMacViewer › Cài đặt › Trợ lý AI**, bật **Cho phép trợ lý AI dùng HMacViewer**.
+1. Mở **HViewer › Cài đặt › Trợ lý AI**, bật **Cho phép trợ lý AI dùng HViewer**.
 2. Trong mục **Ứng dụng AI và trợ lý lập trình**, bấm **Thêm** cạnh ứng dụng của
    bạn, hoặc **Thêm vào mọi ứng dụng tìm thấy**. Sau đó khởi động lại ứng dụng đó.
 3. Kết nối tới máy khác và bật **Điều khiển**. Rồi nhờ trợ lý, ví dụ:
@@ -163,12 +163,12 @@ xem màn hình máy kia và dùng chuột, bàn phím trong phiên kết nối b
 Hỗ trợ thêm bằng một cú bấm cho Claude Code, Claude Desktop, Cursor, VS Code
 (GitHub Copilot), VS Code Insiders, Windsurf, Codex, Gemini CLI, Zed, Cline,
 Roo Code, Kiro, Amazon Q Developer, opencode, LM Studio và Continue. Với Goose,
-JetBrains AI Assistant và Warp, HMacViewer sao chép sẵn cấu hình để bạn dán vào
+JetBrains AI Assistant và Warp, HViewer sao chép sẵn cấu hình để bạn dán vào
 cài đặt của ứng dụng. Ứng dụng khác thì dùng **Sao chép cấu hình**. Server chạy
-`HMacViewer.app/Contents/MacOS/macviewer-mcp` (stdio), ví dụ:
+`HViewer.app/Contents/MacOS/macviewer-mcp` (stdio), ví dụ:
 
 ```sh
-claude mcp add --scope user macviewer -- /Applications/HMacViewer.app/Contents/MacOS/macviewer-mcp
+claude mcp add --scope user macviewer -- /Applications/HViewer.app/Contents/MacOS/macviewer-mcp
 ```
 
 - Mặc định tính năng này tắt. Mọi thứ chỉ diễn ra trên máy Mac: công cụ trao đổi
@@ -178,10 +178,10 @@ claude mcp add --scope user macviewer -- /Applications/HMacViewer.app/Contents/M
 - Trợ lý chỉ xem được màn hình, đọc chat và đọc clipboard khi bạn cho phép xem màn hình;
   muốn trợ lý ghi clipboard thì phải bật **Điều khiển**. Bấm **Dừng** sẽ chặn mọi thao tác
   của trợ lý (trừ xem trạng thái phiên) cho tới khi phiên kết thúc.
-- HMacViewer hỏi bạn trước khi một trợ lý mới thao tác. Khi trợ lý đang điều khiển,
+- HViewer hỏi bạn trước khi một trợ lý mới thao tác. Khi trợ lý đang điều khiển,
   cửa sổ phiên hiện **AI đang điều khiển · Dừng**.
-- Trước khi sửa tệp cấu hình của ứng dụng, HMacViewer lưu một bản `.macviewer-backup`.
-  Tệp nào có chú thích thì HMacViewer không ghi đè.
+- Trước khi sửa tệp cấu hình của ứng dụng, HViewer lưu một bản `.macviewer-backup`.
+  Tệp nào có chú thích thì HViewer không ghi đè.
 
 ## Build từ mã nguồn
 
@@ -189,11 +189,11 @@ Chạy trên macOS 12 trở lên; build cần macOS 14 trở lên và Xcode 16 /
 
 ```sh
 git clone https://github.com/hientrannt/HMacViewer.git
-cd HMacViewer
+cd HViewer
 
 swift test                       # chạy test
-scripts/package_app.sh release   # build ra dist/HMacViewer.app
-open dist/HMacViewer.app
+scripts/package_app.sh release   # build ra dist/HViewer.app
+open dist/HViewer.app
 ```
 
 ## Linux (LinuxViewer, thử nghiệm)
@@ -245,10 +245,10 @@ cargo build --release
 ## Android (thử nghiệm)
 
 Ứng dụng Android trong `AndroidViewer/` dùng điện thoại để **xem và điều khiển**
-máy tính đang chạy UltraViewer hoặc HMacViewer (chưa hỗ trợ cho người khác điều
+máy tính đang chạy UltraViewer hoặc HViewer (chưa hỗ trợ cho người khác điều
 khiển điện thoại). Lõi giao thức là bản Rust của LinuxViewer, gọi qua JNI.
 
-- Tải `HMacViewer.apk` ở trang Releases, mở file trên điện thoại và cho phép cài
+- Tải `HViewer.apk` ở trang Releases, mở file trên điện thoại và cho phép cài
   từ nguồn này. Yêu cầu Android 7.0 trở lên.
 - Chế độ **Touchpad** (mặc định): rê ngón để di chuột, chạm để nhấp, chạm hai ngón
   để nhấp phải, giữ rồi rê để kéo thả. Chế độ **Chạm trực tiếp**: nhấp ngay chỗ chạm.
@@ -275,15 +275,15 @@ chủ trung gian; từ xa thì dùng VPN (ví dụ Tailscale). Lõi là `RemoteC
 
 ## Windows (thử nghiệm)
 
-Tải `HMacViewer-Windows-<phiên bản>.exe` ở trang Releases và chạy thẳng, không
+Tải `HViewer-Windows-<phiên bản>.exe` ở trang Releases và chạy thẳng, không
 cần cài. Bản Windows dùng để **điều khiển máy khác** qua UltraViewer ID. Tệp chưa
 được ký số nên lần đầu Windows hỏi: bấm **More info → Run anyway**.
 
 ## iPhone và iPad
 
 - **TestFlight**: mỗi bản phát hành được tải lên TestFlight; cài app TestFlight
-  rồi mở lời mời để cài HMacViewer.
-- **Ad Hoc**: `HMacViewer-iOS-<phiên bản>.ipa` cài thẳng lên các iPhone đã đăng ký
+  rồi mở lời mời để cài HViewer.
+- **Ad Hoc**: `HViewer-iOS-<phiên bản>.ipa` cài thẳng lên các iPhone đã đăng ký
   UDID khi chạy Release (kéo vào iPhone trong Finder).
 
 ## Cấu trúc thư mục
@@ -310,14 +310,14 @@ Mọi issue và pull request đều được chào đón. Trước khi gửi PR,
 
 ## Quyền riêng tư
 
-HMacViewer không thu thập bất kỳ dữ liệu nào. Khi kiểm tra bản cập nhật, ứng dụng
+HViewer không thu thập bất kỳ dữ liệu nào. Khi kiểm tra bản cập nhật, ứng dụng
 chỉ đọc thông tin phiên bản công khai trên GitHub (có thể tắt trong Cài đặt). Mật khẩu chỉ được lưu khi bạn chọn
 ghi nhớ, và chỉ lưu trong Keychain của macOS. Lịch sử kết nối chỉ lưu ID, không
 bao giờ lưu mật khẩu.
 
 ## Giấy phép
 
-HMacViewer phát hành theo [giấy phép MIT](LICENSE).
+HViewer phát hành theo [giấy phép MIT](LICENSE).
 
 Các thư viện bên thứ ba vẫn giữ giấy phép riêng của chúng, xem
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). File `8bit.dat` là dữ liệu

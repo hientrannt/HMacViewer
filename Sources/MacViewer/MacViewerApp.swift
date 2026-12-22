@@ -19,7 +19,7 @@ struct MacViewerApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("HMacViewer") {
+        WindowGroup("HViewer") {
             ConnectionView(model: model, hosting: hosting, remoteCapture: capture, updater: updater, agents: agents)
                 .frame(minWidth: 960, minHeight: 680)
                 .onAppear {
@@ -183,7 +183,7 @@ struct MacViewerSettings: View {
     private var about: some View {
         Form {
             Section(header: Text("About")) {
-                LabeledRow("Application", value: "HMacViewer \(Self.version)")
+                LabeledRow("Application", value: "HViewer \(Self.version)")
                 LabeledRow("Author", value: MacViewerAbout.author)
                 LabeledRow("Email", value: MacViewerAbout.email)
                 LabeledRow("Phone", value: MacViewerAbout.phone)

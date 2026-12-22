@@ -149,7 +149,7 @@ private struct MacPermissionsSetupGuide: View {
                             .frame(width: 100, height: 100)
                             .shapeBackground(Color.quaternaryLabel.opacity(0.5), in: RoundedRectangle(cornerRadius: 18))
                             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.2)))
-                        Text("HMacViewer.app").font(.callout.weight(.medium))
+                        Text("HViewer.app").font(.callout.weight(.medium))
                         Text("Drag this app").font(.caption).foregroundColor(.secondary)
                     }
                     Image(systemName: "arrow.right")

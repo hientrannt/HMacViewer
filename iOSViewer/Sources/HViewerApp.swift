@@ -2,7 +2,7 @@ import RemoteCoreKit
 import SwiftUI
 
 @main
-struct HMacViewerApp: App {
+struct HViewerApp: App {
     var body: some Scene {
         WindowGroup { ConnectView() }
     }
@@ -56,7 +56,7 @@ struct ConnectView: View {
                 Section {
                     VStack(spacing: 8) {
                         Image("Logo").resizable().frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: 20))
-                        Text("HMacViewer").font(.title.bold())
+                        Text("HViewer").font(.title.bold())
                         Text("Control a computer by UltraViewer, VNC or Remote Desktop (RDP).")
                             .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }

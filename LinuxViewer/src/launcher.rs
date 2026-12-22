@@ -250,7 +250,7 @@ impl Launcher {
         if self.window.is_some() {
             return Ok(());
         }
-        let attrs = Window::default_attributes().with_title("HMacViewer")
+        let attrs = Window::default_attributes().with_title("HViewer")
             .with_inner_size(LogicalSize::new(560.0, 640.0)).with_min_inner_size(LogicalSize::new(420.0, 480.0));
         let window = Rc::new(event_loop.create_window(attrs)?);
         let surface = softbuffer::Context::new(window.clone()).and_then(|c| Surface::new(&c, window.clone()))
@@ -604,7 +604,7 @@ impl Launcher {
         let focus = self.focus;
 
         let mut y = pad;
-        c.text(x, y, "HMacViewer", TEXT, k + s / 2);
+        c.text(x, y, "HViewer", TEXT, k + s / 2);
         y += 14 * s;
 
         // Connect section

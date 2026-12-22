@@ -146,7 +146,7 @@ final class UpdateChecker: ObservableObject {
         let payload = try JSONDecoder().decode(Payload.self, from: data)
         guard payload.draft != true, payload.prerelease != true else { throw URLError(.cannotParseResponse) }
         let version = payload.tag_name.hasPrefix("v") ? String(payload.tag_name.dropFirst()) : payload.tag_name
-        let dmg = payload.assets.first { $0.name.hasPrefix("HMacViewer-") && $0.name.hasSuffix(".dmg") }
+        let dmg = payload.assets.first { $0.name.hasPrefix("HViewer-") && $0.name.hasSuffix(".dmg") }
         guard dmg.map({ $0.browser_download_url.host == "github.com" }) ?? true else { throw URLError(.cannotParseResponse) }
         return Release(version: version, pageURL: payload.html_url, dmgURL: dmg?.browser_download_url,
                        notes: releaseNotes(payload.body ?? ""))
@@ -282,7 +282,7 @@ struct SelfInstaller: Sendable {
         guard Bundle(url: newApp)?.bundleIdentifier == Bundle(url: appURL)?.bundleIdentifier else { throw Failure.notSameApp }
 
         // Copy next to the current app (same volume), verify that copy, then swap.
-        let staged = appURL.deletingLastPathComponent().appendingPathComponent(".HMacViewer-update-\(UUID().uuidString).app")
+        let staged = appURL.deletingLastPathComponent().appendingPathComponent(".HViewer-update-\(UUID().uuidString).app")
         try FileManager.default.copyItem(at: newApp, to: staged)
         do {
             guard Self.isValid(staged, team: teamIdentifier) else { throw Failure.signatureRejected }

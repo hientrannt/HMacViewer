@@ -93,17 +93,17 @@ jobs:
           MACVIEWER_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           scripts/package_app.sh release
-          lipo -info dist/HMacViewer.app/Contents/MacOS/MacViewer
-          lipo -info dist/HMacViewer.app/Contents/MacOS/macviewer-mcp
+          lipo -info dist/HViewer.app/Contents/MacOS/MacViewer
+          lipo -info dist/HViewer.app/Contents/MacOS/macviewer-mcp
 
       - name: Sign with Developer ID (hardened runtime)
         if: steps.cert.outputs.identity != '-'
         run: |
           codesign --force --options runtime --timestamp \
-            --sign "${{ steps.cert.outputs.identity }}" dist/HMacViewer.app/Contents/MacOS/macviewer-mcp
+            --sign "${{ steps.cert.outputs.identity }}" dist/HViewer.app/Contents/MacOS/macviewer-mcp
           codesign --force --options runtime --timestamp \
-            --sign "${{ steps.cert.outputs.identity }}" dist/HMacViewer.app
-          codesign --verify --deep --strict --verbose=2 dist/HMacViewer.app
+            --sign "${{ steps.cert.outputs.identity }}" dist/HViewer.app
+          codesign --verify --deep --strict --verbose=2 dist/HViewer.app
 
       - name: Configure notarization credentials
         if: steps.cert.outputs.identity != '-'
@@ -135,22 +135,22 @@ jobs:
       - name: Notarize app
         if: steps.notary.outputs.enabled == 'true'
         run: |
-          ditto -c -k --keepParent dist/HMacViewer.app "$RUNNER_TEMP/notarize.zip"
+          ditto -c -k --keepParent dist/HViewer.app "$RUNNER_TEMP/notarize.zip"
           xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
             --keychain-profile macviewer-notary --keychain "$RUNNER_TEMP/signing.keychain-db" --wait --timeout 30m
-          xcrun stapler staple dist/HMacViewer.app
+          xcrun stapler staple dist/HViewer.app
           echo "NOTARIZED=true" >> "$GITHUB_ENV"
 
       - name: Build ZIP and DMG
         run: |
           mkdir -p release
-          zip_name="HMacViewer-${VERSION}.zip"
-          dmg_name="HMacViewer-${VERSION}.dmg"
-          ditto -c -k --sequesterRsrc --keepParent dist/HMacViewer.app "release/$zip_name"
+          zip_name="HViewer-${VERSION}.zip"
+          dmg_name="HViewer-${VERSION}.dmg"
+          ditto -c -k --sequesterRsrc --keepParent dist/HViewer.app "release/$zip_name"
 
           python3 -m venv "$RUNNER_TEMP/dmgbuild"
           "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==1.6.5
-          PATH="$RUNNER_TEMP/dmgbuild/bin:$PATH" scripts/make_dmg.sh dist/HMacViewer.app "$VERSION" "release/$dmg_name"
+          PATH="$RUNNER_TEMP/dmgbuild/bin:$PATH" scripts/make_dmg.sh dist/HViewer.app "$VERSION" "release/$dmg_name"
 
           if [ "${{ steps.cert.outputs.identity }}" != "-" ]; then
             codesign --force --timestamp --sign "${{ steps.cert.outputs.identity }}" "release/$dmg_name"
@@ -161,11 +161,14 @@ jobs:
             fi
           fi
 
-          # Fixed name so README can link to releases/latest/download/HMacViewer.dmg.
-          cp "release/$dmg_name" release/HMacViewer.dmg
+          # Fixed name so README can link to releases/latest/download/HViewer.dmg.
+          cp "release/$dmg_name" release/HViewer.dmg
+          # Copies installed under the old name (up to 1.2.x) update themselves
+          # from a DMG named HMacViewer-<version>.dmg, so keep publishing one.
+          cp "release/$dmg_name" "release/HMacViewer-${VERSION}.dmg"
 
           cd release
-          shasum -a 256 "$zip_name" "$dmg_name" HMacViewer.dmg > SHA256SUMS.txt
+          shasum -a 256 "$zip_name" "$dmg_name" HViewer.dmg "HMacViewer-${VERSION}.dmg" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Write release notes
@@ -178,9 +181,9 @@ jobs:
             git log --no-merges --format='- %s' ${previous:+"$previous.."}HEAD
             echo
             echo "## Install"
-            echo "1. Download **HMacViewer.dmg**, open it and drag HMacViewer into Applications."
+            echo "1. Download **HViewer.dmg**, open it and drag HViewer into Applications."
             echo "2. Requires macOS 12 or later (Apple silicon and Intel)."
-            echo "3. Already installed? HMacViewer offers the update itself and restarts when it's done."
+            echo "3. Already installed? HViewer offers the update itself and restarts when it's done."
           } > "$RUNNER_TEMP/release-notes.md"
           cat "$RUNNER_TEMP/release-notes.md"
 
@@ -189,14 +192,15 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
-          name: HMacViewer ${{ env.VERSION }}
+          name: HViewer ${{ env.VERSION }}
           prerelease: ${{ env.PRERELEASE }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
+            release/HViewer-${{ env.VERSION }}.dmg
+            release/HViewer-${{ env.VERSION }}.zip
+            release/HViewer.dmg
             release/HMacViewer-${{ env.VERSION }}.dmg
-            release/HMacViewer-${{ env.VERSION }}.zip
-            release/HMacViewer.dmg
             release/SHA256SUMS.txt
           body_path: ${{ runner.temp }}/release-notes.md
 
@@ -300,12 +304,12 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p release/HMacViewer
-          cp LinuxViewer/target/x86_64-pc-windows-gnu/release/linuxviewer.exe release/HMacViewer/HMacViewer.exe
-          cp LICENSE release/HMacViewer/LICENSE.txt
+          mkdir -p release/HViewer
+          cp LinuxViewer/target/x86_64-pc-windows-gnu/release/linuxviewer.exe release/HViewer/HViewer.exe
+          cp LICENSE release/HViewer/LICENSE.txt
           cd release
-          zip -qr "HMacViewer-Windows-${VERSION}.zip" HMacViewer
-          cp HMacViewer/HMacViewer.exe "HMacViewer-Windows-${VERSION}.exe"
+          zip -qr "HViewer-Windows-${VERSION}.zip" HViewer
+          cp HViewer/HViewer.exe "HViewer-Windows-${VERSION}.exe"
           ls -l
 
       # Adds the files only; the release itself is created by the first job.
@@ -314,8 +318,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" --clobber --repo "${{ github.repository }}" \
-            "release/HMacViewer-Windows-${{ env.VERSION }}.zip" \
-            "release/HMacViewer-Windows-${{ env.VERSION }}.exe"
+            "release/HViewer-Windows-${{ env.VERSION }}.zip" \
+            "release/HViewer-Windows-${{ env.VERSION }}.exe"
 
   android-release:
     name: Build & publish Android app
@@ -379,9 +383,9 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           rm -f "$RUNNER_TEMP/release.jks"
           mkdir -p ../release
-          cp app/build/outputs/apk/release/app-release.apk "../release/HMacViewer-${VERSION}.apk"
-          cp app/build/outputs/apk/release/app-release.apk ../release/HMacViewer.apk
-          cd ../release && sha256sum HMacViewer-${VERSION}.apk HMacViewer.apk > SHA256SUMS-android.txt
+          cp app/build/outputs/apk/release/app-release.apk "../release/HViewer-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk ../release/HViewer.apk
+          cd ../release && sha256sum HViewer-${VERSION}.apk HViewer.apk > SHA256SUMS-android.txt
 
       # Adds the files only; the release itself is created by the first job.
       - name: Publish to release
@@ -389,8 +393,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" --clobber --repo "${{ github.repository }}" \
-            "release/HMacViewer-${{ env.VERSION }}.apk" \
-            "release/HMacViewer.apk" \
+            "release/HViewer-${{ env.VERSION }}.apk" \
+            "release/HViewer.apk" \
             "release/SHA256SUMS-android.txt"
 
   ios-release:
@@ -443,14 +447,14 @@ jobs:
         working-directory: iOSViewer
         run: |
           set -o pipefail
-          xcodebuild -project HMacViewer.xcodeproj -scheme HMacViewer -configuration Release \
+          xcodebuild -project HViewer.xcodeproj -scheme HViewer -configuration Release \
             -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/unsigned.xcarchive" \
             MARKETING_VERSION="$MARKETING" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive 2>&1 \
             | grep -E "error:|BUILD|ARCHIVE" | grep -v "^ld: warning" | tail -40
           mkdir -p "$RUNNER_TEMP/ipa/Payload" ../release
-          cp -R "$RUNNER_TEMP/unsigned.xcarchive/Products/Applications/HMacViewer.app" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/release/HMacViewer-iOS-${VERSION}-unsigned.ipa" Payload)
+          cp -R "$RUNNER_TEMP/unsigned.xcarchive/Products/Applications/HViewer.app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/release/HViewer-iOS-${VERSION}-unsigned.ipa" Payload)
           ls -l ../release
 
       # Adds the files only; the release itself is created by the first job.
@@ -460,7 +464,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" --clobber --repo "${{ github.repository }}" \
-            "release/HMacViewer-iOS-${{ env.VERSION }}-unsigned.ipa"
+            "release/HViewer-iOS-${{ env.VERSION }}-unsigned.ipa"
 
       # Signed builds. Xcode creates and manages the distribution certificate
       # and profiles through the App Store Connect API key (role Admin or App
@@ -511,7 +515,7 @@ jobs:
           python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null \
             || python3 -m pip install --quiet pyjwt cryptography
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-          scripts/appstoreconnect.py ensure-bundle-id io.github.hientrannt.hmacviewer HMacViewer
+          scripts/appstoreconnect.py ensure-bundle-id io.github.hientrannt.hmacviewer HViewer
           # The Ad Hoc profile Xcode creates below includes these iPhones.
           if [ -n "$UDIDS" ]; then scripts/appstoreconnect.py register-devices "$UDIDS"; fi
 
@@ -525,8 +529,8 @@ jobs:
           APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
         run: |
           set -o pipefail
-          xcodebuild -project HMacViewer.xcodeproj -scheme HMacViewer -configuration Release \
-            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/HMacViewer.xcarchive" \
+          xcodebuild -project HViewer.xcodeproj -scheme HViewer -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/HViewer.xcarchive" \
             DEVELOPMENT_TEAM="${{ steps.sign.outputs.team }}" CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION="$MARKETING" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
@@ -555,12 +559,12 @@ jobs:
           </dict></plist>
           PLIST
           set -o pipefail
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HMacViewer.xcarchive" \
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HViewer.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/adhoc.plist" -exportPath "$RUNNER_TEMP/adhoc" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$APPSTORE_API_KEY_ID" -authenticationKeyIssuerID "$APPSTORE_API_ISSUER_ID" 2>&1 | tail -30
           ipa="$(ls "$RUNNER_TEMP"/adhoc/*.ipa | head -1)"
-          cp "$ipa" "release/HMacViewer-iOS-${VERSION}.ipa"
+          cp "$ipa" "release/HViewer-iOS-${VERSION}.ipa"
           ls -l release
 
       # Optional: with a DIAWI_TOKEN secret (diawi.com, free), the Ad Hoc IPA
@@ -576,7 +580,7 @@ jobs:
             exit 0
           fi
           job="$(curl -fsS https://upload.diawi.com/ -F token="$DIAWI_TOKEN" \
-            -F file=@"release/HMacViewer-iOS-${VERSION}.ipa" -F find_by_udid=0 -F wall_of_apps=0 \
+            -F file=@"release/HViewer-iOS-${VERSION}.ipa" -F find_by_udid=0 -F wall_of_apps=0 \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["job"])')"
           for _ in $(seq 1 30); do
             sleep 5
@@ -596,7 +600,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" --clobber --repo "${{ github.repository }}" \
-            "release/HMacViewer-iOS-${{ env.VERSION }}.ipa"
+            "release/HViewer-iOS-${{ env.VERSION }}.ipa"
 
       - name: Add the install link to the release notes
         if: env.IPHONE_LINK != ''
@@ -630,7 +634,7 @@ jobs:
           </dict></plist>
           PLIST
           set -o pipefail
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HMacViewer.xcarchive" \
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HViewer.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$APPSTORE_API_KEY_ID" -authenticationKeyIssuerID "$APPSTORE_API_ISSUER_ID" 2>&1 | tail -30

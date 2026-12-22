@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "HMacViewer"
+rootProject.name = "HViewer"
 include(":app")

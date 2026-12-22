@@ -144,7 +144,7 @@ struct ConnectionView: View {
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 8).fill(LinearGradient(colors: [Color.blue.opacity(0.8), .blue], startPoint: .top, endPoint: .bottom)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("HMacViewer").font(.system(size: 14, weight: .semibold))
+                Text("HViewer").font(.system(size: 14, weight: .semibold))
                 Text("Works with UltraViewer on Windows").font(.system(size: 10)).foregroundColor(.secondary)
             }
             Spacer()

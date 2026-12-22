@@ -284,7 +284,7 @@ final class SessionModel: ObservableObject {
     }
 
     /// Received files go to the app's Documents/Received folder (Files app →
-    /// On My iPhone → HMacViewer).
+    /// On My iPhone → HViewer).
     func acceptFile(_ offer: FileTransferOffer) {
         fileOffers.removeAll { $0.transferID == offer.transferID }
         guard direct == nil else { return }
