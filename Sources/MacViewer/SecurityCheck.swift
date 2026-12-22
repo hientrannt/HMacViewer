@@ -67,7 +67,7 @@ struct SecurityCheckSheet: View {
                     .font(.system(size: 28)).foregroundColor(.accentColor)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Security check").font(.title3.weight(.semibold))
-                    Text("UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment.")
+                    Text("UltraViewer asks for a quick security check. This can happen after many connections in a short time. Type the code shown below and confirm to continue.")
                         .font(.callout).foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -125,17 +125,10 @@ private struct SecurityCheckWebView: NSViewRepresentable {
     let onError: (String) -> Void
 
     private static let handlerName = "macviewerSecurityCheck"
-    /// UltraViewer's page branches on the embedded browser's capabilities. The
-    /// Windows client hosts it in an Internet Explorer `WebBrowser` control, where
-    /// `String.prototype.includes` does not exist; there the page's own script
-    /// takes its automatic branch and calls `FromJS_CaptchaCorrect` immediately,
-    /// so a real UltraViewer user never sees a captcha. WebKit *has* `includes`,
-    /// which sends the page down its manual-captcha branch and then rejects every
-    /// entered code. Presenting the same capability profile as the official client
-    /// restores its normal behaviour: the check completes on its own.
+    /// Gives the page the `window.external` object the Windows client's browser has,
+    /// so it can report the result once the user has entered the code.
     private static let bridge = """
     (function () {
-      try { delete String.prototype.includes; } catch (e) {}
       var post = function (name, args) {
         try { window.webkit.messageHandlers.\(handlerName).postMessage({ name: String(name), args: Array.prototype.map.call(args, String) }); } catch (e) {}
       };

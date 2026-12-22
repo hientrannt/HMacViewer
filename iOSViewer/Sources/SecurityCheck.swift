@@ -19,7 +19,7 @@ enum SecurityCheckAnswer {
     }
 }
 
-/// Shows the check's page; it completes on its own, as in the Windows client.
+/// Shows the check's page, where the user types the code it shows.
 struct SecurityCheckSheet: View {
     let challenge: UltraViewerVerification.Challenge
     let onAnswer: (String) -> Void
@@ -31,7 +31,7 @@ struct SecurityCheckSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
-                Text("UltraViewer runs a quick security check for this device. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment.")
+                Text("UltraViewer asks for a quick security check. This can happen after many connections in a short time. Type the code shown below and confirm to continue.")
                     .font(.callout).foregroundStyle(.secondary)
                     .padding(.horizontal)
                 ZStack {
@@ -84,17 +84,10 @@ private struct SecurityCheckWebView: UIViewRepresentable {
     let onError: (String) -> Void
 
     private static let handlerName = "hviewerSecurityCheck"
-    /// UltraViewer's page branches on the embedded browser's capabilities. The
-    /// Windows client hosts it in an Internet Explorer `WebBrowser` control, where
-    /// `String.prototype.includes` does not exist; there the page's own script
-    /// takes its automatic branch and calls `FromJS_CaptchaCorrect` immediately,
-    /// so a real UltraViewer user never sees a captcha. WebKit has `includes`,
-    /// which sends the page down its manual-captcha branch and then rejects every
-    /// entered code. Presenting the same capability profile as the official client
-    /// restores its normal behaviour: the check completes on its own.
+    /// Gives the page the `window.external` object the Windows client's browser has,
+    /// so it can report the result once the user has entered the code.
     private static let bridge = """
     (function () {
-      try { delete String.prototype.includes; } catch (e) {}
       var post = function (name, args) {
         try { window.webkit.messageHandlers.\(handlerName).postMessage({ name: String(name), args: Array.prototype.map.call(args, String) }); } catch (e) {}
       };

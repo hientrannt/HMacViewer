@@ -561,7 +561,7 @@
 /* Security check */
 "UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer yêu cầu kiểm tra bảo mật. Hãy hoàn tất để tiếp tục.";
 "Security check" = "Kiểm tra bảo mật";
-"UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment." = "UltraViewer chạy một bước kiểm tra bảo mật nhanh cho máy Mac này. Điều này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Bước này sẽ tự hoàn tất — chỉ cần giữ cửa sổ này mở trong giây lát.";
+"UltraViewer asks for a quick security check. This can happen after many connections in a short time. Type the code shown below and confirm to continue." = "UltraViewer yêu cầu kiểm tra bảo mật nhanh. Việc này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Hãy nhập mã hiển thị bên dưới rồi bấm xác nhận để tiếp tục.";
 "The security check page could not be opened." = "Không mở được trang kiểm tra bảo mật.";
 "The security check page could not be opened. Check the internet connection and try again." = "Không mở được trang kiểm tra bảo mật. Kiểm tra kết nối Internet rồi thử lại.";
 "Try again" = "Thử lại";
