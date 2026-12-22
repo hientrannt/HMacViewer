@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/images/hmacviewer-logo.svg" width="128" alt="HMacViewer icon">
+<img src="docs/images/hmacviewer-logo.svg" width="128" alt="HViewer icon">
 
-# HMacViewer
+# HViewer
 
 **A native macOS client for UltraViewer: control another computer from your Mac, or share your Mac.**
 
 [Tiếng Việt](README.md) · **English**
 
-### [Download HMacViewer for macOS](https://github.com/hientrannt/HMacViewer/releases/latest)
+### [Download HViewer for macOS](https://github.com/hientrannt/HMacViewer/releases/latest)
 
 Latest version, macOS 12 or later · [LinuxViewer for Linux](#linux-linuxviewer-experimental)
 
@@ -18,21 +18,21 @@ Latest version, macOS 12 or later · [LinuxViewer for Linux](#linux-linuxviewer-
 ![Platform](https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 
-<img src="docs/images/main-window.png" width="820" alt="HMacViewer main window">
+<img src="docs/images/main-window.png" width="820" alt="HViewer main window">
 
 </div>
 
 ---
 
-> HMacViewer is a customised build of [MacViewer](https://github.com/DeanOpen/MacViewer) by DeanOpen (MIT License), with a new logo and app name.
+> HViewer is a customised build of [MacViewer](https://github.com/DeanOpen/MacViewer) by DeanOpen (MIT License), with a new logo and app name.
 
-HMacViewer connects to other computers running [**UltraViewer**](https://ultraviewer.net) (or HMacViewer)
+HViewer connects to other computers running [**UltraViewer**](https://ultraviewer.net) (or HViewer)
 and accepts approved connections from them. It's built with SwiftUI and AppKit on
 top of a Swift/C protocol engine. It doesn't use Wine, and it doesn't run any
 Windows executable code.
 
 > [!IMPORTANT]
-> HMacViewer is an independent, community-built implementation. It's **not**
+> HViewer is an independent, community-built implementation. It's **not**
 > an official UltraViewer product and isn't affiliated with or endorsed by the
 > UltraViewer developers. Only connect to computers you're authorized to access.
 
@@ -99,19 +99,19 @@ brew install --cask deanopen/tap/macviewer
 
 Or install manually:
 
-1. Open the [**Download**](https://github.com/hientrannt/HMacViewer/releases/latest) page and get `HMacViewer-<version>.dmg`.
-2. Open the DMG and drag **HMacViewer** into **Applications**.
+1. Open the [**Download**](https://github.com/hientrannt/HMacViewer/releases/latest) page and get `HViewer-<version>.dmg`.
+2. Open the DMG and drag **HViewer** into **Applications**.
 3. If the release isn't notarized, macOS will block the first launch. Right-click
    the app, choose **Open**, then confirm. You can also run:
 
    ```sh
-   xattr -dr com.apple.quarantine /Applications/HMacViewer.app
+   xattr -dr com.apple.quarantine /Applications/HViewer.app
    ```
 
-HMacViewer shows an **Update to …** button in its title bar when a new version
+HViewer shows an **Update to …** button in its title bar when a new version
 is out. Click it, read what's new, then click **Update and Restart**: the app
 downloads the update, checks its signature, installs it and reopens. You can
-also choose **HMacViewer → Check for Updates…** from the menu bar.
+also choose **HViewer → Check for Updates…** from the menu bar.
 
 ## Usage
 
@@ -128,7 +128,7 @@ guide:
 | Accessibility | Letting the other computer control the keyboard and mouse |
 
 Enter the Mac's ID and password on the other computer, then approve the request
-on the Mac. If macOS asks, reopen HMacViewer after you change Screen Recording.
+on the Mac. If macOS asks, reopen HViewer after you change Screen Recording.
 
 Use **Share display** in the Mac's sharing card to choose a display or **All
 displays**. With all displays shared, use UltraViewer's monitor menu on Windows
@@ -145,16 +145,16 @@ rather than 2x, so a session does not use twice the bandwidth.
 Chat and file transfer work in both session roles. Incoming files are written
 only after **Save** and never overwrite an existing file. UltraViewer's native
 host file-name field uses the Windows ANSI code page without declaring it;
-HMacViewer uses an ASCII fallback for non-ASCII names when hosting, and a UTF-8
+HViewer uses an ASCII fallback for non-ASCII names when hosting, and a UTF-8
 or Windows-1252 interpretation when receiving that legacy field. File contents
 are transferred as binary data.
 
 ## Use with AI agents (MCP)
 
-HMacViewer includes an MCP server, so AI apps and coding agents can see the
+HViewer includes an MCP server, so AI apps and coding agents can see the
 remote screen and use the mouse and keyboard during a session you opened.
 
-1. Open **HMacViewer › Settings › AI Agents** and turn on **Allow AI agents to use HMacViewer**.
+1. Open **HViewer › Settings › AI Agents** and turn on **Allow AI agents to use HViewer**.
 2. Under **AI apps and coding agents**, click **Add** next to your app, or
    **Add to all detected apps**. Then restart that app.
 3. Connect to a computer and switch **Control** on. Then ask the agent, for example:
@@ -163,12 +163,12 @@ remote screen and use the mouse and keyboard during a session you opened.
 One-click setup supports Claude Code, Claude Desktop, Cursor, VS Code (GitHub
 Copilot), VS Code Insiders, Windsurf, Codex, Gemini CLI, Zed, Cline, Roo Code,
 Kiro, Amazon Q Developer, opencode, LM Studio and Continue. For Goose,
-JetBrains AI Assistant and Warp, HMacViewer copies a snippet you paste into that
+JetBrains AI Assistant and Warp, HViewer copies a snippet you paste into that
 app's settings. For any other app, use **Copy config**. The server runs
-`HMacViewer.app/Contents/MacOS/macviewer-mcp` (stdio), for example:
+`HViewer.app/Contents/MacOS/macviewer-mcp` (stdio), for example:
 
 ```sh
-claude mcp add --scope user macviewer -- /Applications/HMacViewer.app/Contents/MacOS/macviewer-mcp
+claude mcp add --scope user macviewer -- /Applications/HViewer.app/Contents/MacOS/macviewer-mcp
 ```
 
 Tools: `session_status`, `screenshot`, `click`, `move_mouse`, `drag`, `scroll`,
@@ -182,9 +182,9 @@ Tools: `session_status`, `screenshot`, `click`, `move_mouse`, `drag`, `scroll`,
 - Agents can see the screen, read chat and read the clipboard only while screen
   viewing is allowed; writing the clipboard also needs **Control**. **Stop** blocks
   every agent action except reading the session status until the session ends.
-- HMacViewer asks before a new agent acts. While an agent is controlling the
+- HViewer asks before a new agent acts. While an agent is controlling the
   computer, the session window shows **AI is controlling · Stop**.
-- Before changing an app's config file, HMacViewer saves a `.macviewer-backup`
+- Before changing an app's config file, HViewer saves a `.macviewer-backup`
   copy. It never rewrites files that contain comments.
 
 ## Building from source
@@ -193,11 +193,11 @@ Requirements: macOS 12+ to run (building needs macOS 14+), Xcode 16+ / Swift 6+.
 
 ```sh
 git clone https://github.com/hientrannt/HMacViewer.git
-cd HMacViewer
+cd HViewer
 
 swift test                       # run the test suite
-scripts/package_app.sh release   # build dist/HMacViewer.app
-open dist/HMacViewer.app
+scripts/package_app.sh release   # build dist/HViewer.app
+open dist/HViewer.app
 ```
 
 ## Linux (LinuxViewer, experimental)
@@ -259,15 +259,15 @@ is `RemoteCore/` (Rust).
 
 ## Windows (experimental)
 
-Download `HMacViewer-Windows-<version>.exe` from Releases and run it; nothing to
+Download `HViewer-Windows-<version>.exe` from Releases and run it; nothing to
 install. The Windows app **controls other computers** by UltraViewer ID. It is not
 code-signed, so the first launch asks: click **More info → Run anyway**.
 
 ## iPhone and iPad
 
 - **TestFlight**: each release is uploaded to TestFlight; install the TestFlight app
-  and open the invitation to install HMacViewer.
-- **Ad Hoc**: `HMacViewer-iOS-<version>.ipa` installs directly on the iPhones whose
+  and open the invitation to install HViewer.
+- **Ad Hoc**: `HViewer-iOS-<version>.ipa` installs directly on the iPhones whose
   UDIDs were registered when running Release (drag it onto the iPhone in Finder).
 
 ## Project layout
@@ -294,14 +294,14 @@ Issues and pull requests are welcome. Before you open a PR, please:
 
 ## Privacy
 
-HMacViewer doesn't collect telemetry. The update check only reads public
+HViewer doesn't collect telemetry. The update check only reads public
 release information from GitHub, and you can turn it off in Settings. Passwords are saved only when you choose
 to remember them, and only in the macOS Keychain. They're never written to
 recent-partner history, UserDefaults or registration profiles.
 
 ## License
 
-HMacViewer is released under the [MIT License](LICENSE).
+HViewer is released under the [MIT License](LICENSE).
 
 Bundled third-party components keep their own licenses. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The `8bit.dat` screen

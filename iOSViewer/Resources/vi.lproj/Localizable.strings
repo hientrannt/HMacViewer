@@ -1,4 +1,4 @@
-"Control a computer running UltraViewer or HMacViewer." = "Điều khiển máy tính đang chạy UltraViewer hoặc HMacViewer.";
+"Control a computer running UltraViewer or HViewer." = "Điều khiển máy tính đang chạy UltraViewer hoặc HViewer.";
 "Partner ID" = "ID máy đối tác";
 "Password" = "Mật khẩu";
 "Connect" = "Kết nối";
@@ -58,5 +58,5 @@
 "Done" = "Xong";
 "Waiting for the other computer… · %@" = "Đang chờ máy kia… · %@";
 "Sent · %@" = "Đã gửi · %@";
-"Saved in Files → HMacViewer → Received · %@" = "Đã lưu trong Tệp → HMacViewer → Received · %@";
+"Saved in Files → HViewer → Received · %@" = "Đã lưu trong Tệp → HViewer → Received · %@";
 "Canceled" = "Đã hủy";

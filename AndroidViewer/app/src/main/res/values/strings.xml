@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HMacViewer</string>
-    <string name="subtitle">Control a computer running UltraViewer or HMacViewer.</string>
+    <string name="app_name">HViewer</string>
+    <string name="subtitle">Control a computer running UltraViewer or HViewer.</string>
     <string name="partner_id">Partner ID</string>
     <string name="password">Password</string>
     <string name="connect">Connect</string>
@@ -49,7 +49,7 @@
     <string name="file_waiting">Waiting for the other computer to accept…</string>
     <string name="file_waiting_named">Waiting for the other computer to accept %1$s…</string>
     <string name="file_sent_status">Sent</string>
-    <string name="file_saved_status">Saved in Download/HMacViewer · tap to open</string>
+    <string name="file_saved_status">Saved in Download/HViewer · tap to open</string>
     <string name="file_canceled">Canceled</string>
     <string name="file_failed">Failed</string>
     <string name="file_cancel_question">Stop transferring %1$s?</string>
@@ -62,6 +62,6 @@
     <string name="receive">Receive</string>
     <string name="decline">Decline</string>
     <string name="file_sent">Sent %1$s</string>
-    <string name="file_saved">Saved %1$s in Download/HMacViewer</string>
+    <string name="file_saved">Saved %1$s in Download/HViewer</string>
     <string name="file_save_failed">The file could not be saved.</string>
 </resources>

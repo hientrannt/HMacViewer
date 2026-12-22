@@ -301,7 +301,7 @@ struct ChatSheet: View {
             return "\(done) / \(size)"
         case .done:
             return transfer.outgoing ? String(localized: "Sent · \(size)")
-                                     : String(localized: "Saved in Files → HMacViewer → Received · \(size)")
+                                     : String(localized: "Saved in Files → HViewer → Received · \(size)")
         case .canceled: return String(localized: "Canceled")
         case let .failed(reason): return reason
         }

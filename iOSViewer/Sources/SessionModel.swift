@@ -77,7 +77,7 @@ final class SessionModel: ObservableObject {
     private var position = (x: Int32(0), y: Int32(0))
     private var wheelRemainder = 0.0
     // Input goes out one payload at a time; only the newest pointer move waits.
-    private var outbox: [Data] = []
+    private var outbox: [(payload: Data, pause: Bool)] = []
     private var pendingMove: Data?
     private var sending = false
     /// Set for VNC and RDP sessions; UltraViewer uses `session`.
@@ -284,7 +284,7 @@ final class SessionModel: ObservableObject {
     }
 
     /// Received files go to the app's Documents/Received folder (Files app →
-    /// On My iPhone → HMacViewer).
+    /// On My iPhone → HViewer).
     func acceptFile(_ offer: FileTransferOffer) {
         fileOffers.removeAll { $0.transferID == offer.transferID }
         guard direct == nil else { return }
@@ -446,7 +446,10 @@ final class SessionModel: ObservableObject {
         guard keyboardSupported else { return }
         for unit in text.utf16 where unit >= 0x20 && !(0xd800...0xdfff).contains(unit) {
             enqueue(KeyboardMessage(kind: .keyDown, virtualKey: 0xe7, scanCode: 0, character: unit, capsLockOn: false).encode())
-            enqueue(KeyboardMessage(kind: .keyUp, virtualKey: 0xe7, scanCode: 0, character: unit, capsLockOn: false).encode())
+            // The Windows host loses and repeats characters when a long run
+            // of these pairs arrives in one burst, so pause after each pair.
+            enqueue(KeyboardMessage(kind: .keyUp, virtualKey: 0xe7, scanCode: 0, character: unit, capsLockOn: false).encode(),
+                    pause: true)
         }
     }
 
@@ -540,23 +543,25 @@ final class SessionModel: ObservableObject {
                                 character: character, capsLockOn: false).encode())
     }
 
-    private func enqueue(_ payload: Data) {
+    private func enqueue(_ payload: Data, pause: Bool = false) {
         guard !viewOnly else { return }
-        if let move = pendingMove { outbox.append(move); pendingMove = nil }
-        outbox.append(payload)
+        if let move = pendingMove { outbox.append((move, false)); pendingMove = nil }
+        outbox.append((payload, pause))
         pump()
     }
 
     private func pump() {
         guard !sending, !viewOnly else { return }
         let next: Data
-        if !outbox.isEmpty { next = outbox.removeFirst() }
+        var pause = false
+        if !outbox.isEmpty { let item = outbox.removeFirst(); next = item.payload; pause = item.pause }
         else if let move = pendingMove { next = move; pendingMove = nil }
         else { return }
         sending = true
         let session = session
         Task {
             try? await session.send(next)
+            if pause { try? await Task.sleep(nanoseconds: 5_000_000) }
             sending = false
             pump()
         }

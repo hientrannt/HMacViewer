@@ -74,16 +74,16 @@ final class SessionToolsModel: ObservableObject {
     private var clipboardChange = 0
     private var latestClipboardText: String?
 
-    /// Clipboard sharing is opt-in: copied passwords or codes must not reach
-    /// the other computer, and it must not replace this Mac's clipboard,
-    /// unless sharing was turned on in Settings or for the session.
+    /// Clipboard sharing is on unless it was turned off in Settings or for
+    /// the session, so copy on one computer and paste on the other works
+    /// from the start, as it does in the phone apps.
     static let shareClipboardKey = "MacViewer.shareClipboard"
     private let defaults: UserDefaults
 
     init(pasteboard: NSPasteboard = .general, defaults: UserDefaults = .standard) {
         self.pasteboard = pasteboard
         self.defaults = defaults
-        defaults.register(defaults: [Self.shareClipboardKey: false])
+        defaults.register(defaults: [Self.shareClipboardKey: true])
     }
 
     func activate(sendChat: @escaping SendText, sendClipboard: @escaping SendText,
@@ -191,8 +191,8 @@ final class SessionToolsModel: ObservableObject {
         }
     }
 
-    /// Sharing is off by default, so remind the user how to turn it on until
-    /// they choose either way.
+    /// Reminds the user how to turn sharing on while it is off, until they
+    /// choose either way.
     var showsClipboardHint: Bool {
         isActive && !clipboardEnabled && !isUpdatingClipboard && !clipboardHintDismissed
     }

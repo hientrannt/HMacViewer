@@ -19,7 +19,7 @@ struct MacViewerApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("HMacViewer") {
+        WindowGroup("HViewer") {
             ConnectionView(model: model, hosting: hosting, remoteCapture: capture, updater: updater, agents: agents)
                 .frame(minWidth: 960, minHeight: 680)
                 .onAppear {
@@ -69,7 +69,7 @@ struct MacViewerSettings: View {
     @AppStorage(ConnectionView.autoFullScreenKey) private var autoFullScreen = true
     @AppStorage("MacViewer.scrollSensitivity") private var scrollSensitivity = 1.0
     @AppStorage(AppLanguage.defaultsKey) private var language = AppLanguage.system.rawValue
-    @AppStorage(SessionToolsModel.shareClipboardKey) private var shareClipboard = false
+    @AppStorage(SessionToolsModel.shareClipboardKey) private var shareClipboard = true
     @AppStorage(MacRegistrationProfile.displayNameKey) private var displayName = ""
     @AppStorage(ReceivedFilesFolder.key) private var receivedFolder = ""
     @AppStorage(FramedTCPTransport.skipCertificateCheckKey) private var skipCertificateCheck = false
@@ -183,7 +183,7 @@ struct MacViewerSettings: View {
     private var about: some View {
         Form {
             Section(header: Text("About")) {
-                LabeledRow("Application", value: "HMacViewer \(Self.version)")
+                LabeledRow("Application", value: "HViewer \(Self.version)")
                 LabeledRow("Author", value: MacViewerAbout.author)
                 LabeledRow("Email", value: MacViewerAbout.email)
                 LabeledRow("Phone", value: MacViewerAbout.phone)
