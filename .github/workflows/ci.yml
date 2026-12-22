@@ -59,27 +59,27 @@ jobs:
           MACVIEWER_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           scripts/package_app.sh release
-          lipo -info dist/HViewer.app/Contents/MacOS/MacViewer
+          lipo -info dist/HRemote.app/Contents/MacOS/MacViewer
 
       # The packaged app must start: v1.2.0 crashed at launch because a
       # resource lookup only worked from the build folder.
       - name: Launch packaged app
         run: |
-          dist/HViewer.app/Contents/MacOS/MacViewer &
+          dist/HRemote.app/Contents/MacOS/MacViewer &
           pid=$!
           sleep 15
           if ! kill -0 "$pid" 2>/dev/null; then
-            wait "$pid"; echo "::error::HViewer exited during launch (status $?)"; exit 1
+            wait "$pid"; echo "::error::HRemote exited during launch (status $?)"; exit 1
           fi
           kill "$pid"
 
       - name: Zip app
-        run: ditto -c -k --sequesterRsrc --keepParent dist/HViewer.app dist/HViewer.zip
+        run: ditto -c -k --sequesterRsrc --keepParent dist/HRemote.app dist/HRemote.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HViewer-${{ github.sha }}
-          path: dist/HViewer.zip
+          name: HRemote-${{ github.sha }}
+          path: dist/HRemote.zip
           retention-days: 14
 
   # Experimental macOS 11 build; it doesn't fail CI while Big Sur support is
@@ -115,17 +115,17 @@ jobs:
           MACVIEWER_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           scripts/package_app.sh release
-          vtool -show-build dist/HViewer.app/Contents/MacOS/MacViewer | grep -E "minos|platform"
-          otool -L dist/HViewer.app/Contents/MacOS/MacViewer | grep -i swift_Concurrency
-          otool -l dist/HViewer.app/Contents/MacOS/MacViewer | grep -A2 LC_RPATH | grep path
+          vtool -show-build dist/HRemote.app/Contents/MacOS/MacViewer | grep -E "minos|platform"
+          otool -L dist/HRemote.app/Contents/MacOS/MacViewer | grep -i swift_Concurrency
+          otool -l dist/HRemote.app/Contents/MacOS/MacViewer | grep -A2 LC_RPATH | grep path
 
       - name: Zip app
-        run: ditto -c -k --sequesterRsrc --keepParent dist/HViewer.app dist/HViewer-macOS11.zip
+        run: ditto -c -k --sequesterRsrc --keepParent dist/HRemote.app dist/HRemote-macOS11.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HViewer-macOS11-${{ github.sha }}
-          path: dist/HViewer-macOS11.zip
+          name: HRemote-macOS11-${{ github.sha }}
+          path: dist/HRemote-macOS11.zip
           retention-days: 14
 
   linux:
@@ -181,7 +181,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HViewer-windows-${{ github.sha }}
+          name: HRemote-windows-${{ github.sha }}
           path: LinuxViewer/target/x86_64-pc-windows-gnu/release/linuxviewer.exe
           retention-days: 14
 
@@ -237,7 +237,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HViewer-android-${{ github.sha }}
+          name: HRemote-android-${{ github.sha }}
           path: AndroidViewer/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
 
@@ -272,6 +272,6 @@ jobs:
         working-directory: iOSViewer
         run: |
           set -o pipefail
-          xcodebuild -project HViewer.xcodeproj -scheme HViewer \
+          xcodebuild -project HRemote.xcodeproj -scheme HRemote \
             -destination "generic/platform=iOS Simulator" -configuration Release \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | grep -v "^ld: warning" | tail -60

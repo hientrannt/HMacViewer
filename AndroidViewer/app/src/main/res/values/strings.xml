@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HViewer</string>
-    <string name="subtitle">Control a computer running UltraViewer or HViewer.</string>
+    <string name="app_name">HRemote</string>
+    <string name="subtitle">Control a computer running UltraViewer or HRemote.</string>
     <string name="partner_id">Partner ID</string>
     <string name="password">Password</string>
     <string name="connect">Connect</string>
@@ -49,7 +49,7 @@
     <string name="file_waiting">Waiting for the other computer to accept…</string>
     <string name="file_waiting_named">Waiting for the other computer to accept %1$s…</string>
     <string name="file_sent_status">Sent</string>
-    <string name="file_saved_status">Saved in Download/HViewer · tap to open</string>
+    <string name="file_saved_status">Saved in Download/HRemote · tap to open</string>
     <string name="file_canceled">Canceled</string>
     <string name="file_failed">Failed</string>
     <string name="file_cancel_question">Stop transferring %1$s?</string>
@@ -62,7 +62,7 @@
     <string name="receive">Receive</string>
     <string name="decline">Decline</string>
     <string name="file_sent">Sent %1$s</string>
-    <string name="file_saved">Saved %1$s in Download/HViewer</string>
+    <string name="file_saved">Saved %1$s in Download/HRemote</string>
     <string name="file_save_failed">The file could not be saved.</string>
     <string name="security_check">Security check</string>
     <string name="security_check_message">UltraViewer asks for a quick security check. This can happen after many connections in a short time. Type the code shown below and confirm to continue.</string>

@@ -2,7 +2,7 @@
 name = "remotecore"
 version = "0.1.0"
 edition = "2021"
-description = "VNC and RDP viewer sessions shared by the HViewer apps"
+description = "VNC and RDP viewer sessions shared by the HRemote apps"
 license = "MIT"
 publish = false
 

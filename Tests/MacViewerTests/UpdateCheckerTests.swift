@@ -18,14 +18,14 @@ import Testing
     {"tag_name": "v0.3.2", "html_url": "https://github.com/hientrannt/HMacViewer/releases/tag/v0.3.2",
      "draft": false, "prerelease": false,
      "assets": [
-       {"name": "HViewer-0.3.2.zip", "browser_download_url": "https://github.com/hientrannt/HMacViewer/releases/download/v0.3.2/HViewer-0.3.2.zip"},
-       {"name": "HViewer-0.3.2.dmg", "browser_download_url": "https://github.com/hientrannt/HMacViewer/releases/download/v0.3.2/HViewer-0.3.2.dmg"},
+       {"name": "HRemote-0.3.2.zip", "browser_download_url": "https://github.com/hientrannt/HMacViewer/releases/download/v0.3.2/HRemote-0.3.2.zip"},
+       {"name": "HRemote-0.3.2.dmg", "browser_download_url": "https://github.com/hientrannt/HMacViewer/releases/download/v0.3.2/HRemote-0.3.2.dmg"},
        {"name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/hientrannt/HMacViewer/releases/download/v0.3.2/SHA256SUMS.txt"}
      ]}
     """
     let release = try UpdateChecker.parseRelease(Data(json.utf8))
     #expect(release.version == "0.3.2")
-    #expect(release.dmgURL?.lastPathComponent == "HViewer-0.3.2.dmg")
+    #expect(release.dmgURL?.lastPathComponent == "HRemote-0.3.2.dmg")
     #expect(release.pageURL.absoluteString.hasSuffix("/releases/tag/v0.3.2"))
 }
 
@@ -37,7 +37,7 @@ import Testing
     #expect(throws: (any Error).self) { try UpdateChecker.parseRelease(Data(prerelease.utf8)) }
     let foreign = """
     {"tag_name": "v0.3.2", "html_url": "https://github.com/hientrannt/HMacViewer/releases/tag/v0.3.2",
-     "assets": [{"name": "HViewer-0.3.2.dmg", "browser_download_url": "https://example.com/HViewer-0.3.2.dmg"}]}
+     "assets": [{"name": "HRemote-0.3.2.dmg", "browser_download_url": "https://example.com/HRemote-0.3.2.dmg"}]}
     """
     #expect(throws: (any Error).self) { try UpdateChecker.parseRelease(Data(foreign.utf8)) }
 }

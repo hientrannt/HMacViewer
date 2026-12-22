@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="subtitle">Điều khiển máy tính đang chạy UltraViewer hoặc HViewer.</string>
+    <string name="subtitle">Điều khiển máy tính đang chạy UltraViewer hoặc HRemote.</string>
     <string name="partner_id">ID máy đối tác</string>
     <string name="password">Mật khẩu</string>
     <string name="connect">Kết nối</string>
@@ -47,7 +47,7 @@
     <string name="file_waiting">Đang chờ máy kia đồng ý nhận…</string>
     <string name="file_waiting_named">Đang chờ máy kia đồng ý nhận %1$s…</string>
     <string name="file_sent_status">Đã gửi</string>
-    <string name="file_saved_status">Đã lưu vào Download/HViewer · chạm để mở</string>
+    <string name="file_saved_status">Đã lưu vào Download/HRemote · chạm để mở</string>
     <string name="file_canceled">Đã hủy</string>
     <string name="file_failed">Lỗi</string>
     <string name="file_cancel_question">Dừng truyền %1$s?</string>
@@ -60,7 +60,7 @@
     <string name="receive">Nhận</string>
     <string name="decline">Từ chối</string>
     <string name="file_sent">Đã gửi %1$s</string>
-    <string name="file_saved">Đã lưu %1$s vào Download/HViewer</string>
+    <string name="file_saved">Đã lưu %1$s vào Download/HRemote</string>
     <string name="file_save_failed">Không lưu được file.</string>
     <string name="security_check">Kiểm tra bảo mật</string>
     <string name="security_check_message">UltraViewer yêu cầu kiểm tra bảo mật nhanh. Việc này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Hãy nhập mã hiển thị bên dưới rồi bấm xác nhận để tiếp tục.</string>

@@ -408,7 +408,7 @@ class SessionActivity : Activity(), RemoteInputSink {
     private fun receiveClipboard(text: String) {
         if (!shareClipboard || text.isEmpty() || text == lastClip) return
         lastClip = text
-        clipboard.setPrimaryClip(ClipData.newPlainText("HViewer", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("HRemote", text))
         // Android 13+ shows its own "copied" confirmation.
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.clipboard_from_computer, Toast.LENGTH_SHORT).show()
     }
@@ -674,7 +674,7 @@ class SessionActivity : Activity(), RemoteInputSink {
         }
     }
 
-    /** Download/HViewer on Android 10+, the app's own Download folder before. */
+    /** Download/HRemote on Android 10+, the app's own Download folder before. */
     private fun saveToDownloads(source: File, name: String): Uri? {
         val ext = name.substringAfterLast('.', "").lowercase()
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
@@ -682,7 +682,7 @@ class SessionActivity : Activity(), RemoteInputSink {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HViewer")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HRemote")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "HViewer"
+rootProject.name = "HRemote"
 include(":app")

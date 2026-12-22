@@ -55,9 +55,9 @@ else
   swift build "${build_flags[@]}" --product macviewer-mcp
   binary_directory="$(swift build "${build_flags[@]}" --show-bin-path)"
 fi
-app_directory="$project_root/dist/HViewer.app"
+app_directory="$project_root/dist/HRemote.app"
 mkdir -p "$app_directory/Contents/MacOS" "$app_directory/Contents/Resources"
-icon_directory="$project_root/.build/HViewer.iconset"
+icon_directory="$project_root/.build/HRemote.iconset"
 swift scripts/make_app_icon.swift "$icon_directory"
 iconutil -c icns "$icon_directory" -o "$app_directory/Contents/Resources/MacViewer.icns"
 for language in en vi; do
@@ -100,8 +100,8 @@ cat > "$app_directory/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleExecutable</key><string>MacViewer</string>
   <key>CFBundleIdentifier</key><string>io.github.hientrannt.hmacviewer</string>
-  <key>CFBundleName</key><string>HViewer</string>
-  <key>CFBundleDisplayName</key><string>HViewer</string>
+  <key>CFBundleName</key><string>HRemote</string>
+  <key>CFBundleDisplayName</key><string>HRemote</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>MacViewer.icns</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>

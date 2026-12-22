@@ -1,4 +1,4 @@
-"Control a computer running UltraViewer or HViewer." = "Điều khiển máy tính đang chạy UltraViewer hoặc HViewer.";
+"Control a computer running UltraViewer or HRemote." = "Điều khiển máy tính đang chạy UltraViewer hoặc HRemote.";
 "Partner ID" = "ID máy đối tác";
 "Password" = "Mật khẩu";
 "Connect" = "Kết nối";
@@ -58,7 +58,7 @@
 "Done" = "Xong";
 "Waiting for the other computer… · %@" = "Đang chờ máy kia… · %@";
 "Sent · %@" = "Đã gửi · %@";
-"Saved in Files → HViewer → Received · %@" = "Đã lưu trong Tệp → HViewer → Received · %@";
+"Saved in Files → HRemote → Received · %@" = "Đã lưu trong Tệp → HRemote → Received · %@";
 "Canceled" = "Đã hủy";
 "Security check" = "Kiểm tra bảo mật";
 "UltraViewer asks for a quick security check. This can happen after many connections in a short time. Type the code shown below and confirm to continue." = "UltraViewer yêu cầu kiểm tra bảo mật nhanh. Việc này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Hãy nhập mã hiển thị bên dưới rồi bấm xác nhận để tiếp tục.";

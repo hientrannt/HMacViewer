@@ -19,7 +19,10 @@ enum RegistrationProfile {
     static func loadOrCreate() throws -> ClientRegistration.Request {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
-        let directory = support.appendingPathComponent("HViewer", isDirectory: true)
+        // The folder keeps the app's first name. It holds this device's identity:
+        // under another name an update would register as a new device, which
+        // UltraViewer answers with a security check.
+        let directory = support.appendingPathComponent("HMacViewer", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("registration.json")
         let stored = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(ClientRegistration.Request.self, from: $0) }
@@ -48,7 +51,7 @@ enum RegistrationProfile {
     /// Name shown to the partner: ASCII only, at most 20 characters.
     static var loginDisplayName: String {
         let name = UIDevice.current.model.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == " ") }
-        return name.isEmpty ? "HViewer" : "HViewer \(name)".prefix(20).description
+        return name.isEmpty ? "HRemote" : "HRemote \(name)".prefix(20).description
     }
 
     private static func deviceIdentity(_ uuid: UUID) -> String {
