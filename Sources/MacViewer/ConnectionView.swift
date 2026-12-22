@@ -11,6 +11,7 @@ struct ConnectionView: View {
     @ObservedObject var remoteCapture: RemoteCaptureController
     @ObservedObject var updater: UpdateChecker
     @ObservedObject var agents: AgentBridge
+    @ObservedObject private var securityCheck = SecurityCheckCenter.shared
     @State private var remoteDisplayScale: RemoteDisplayScale = .fit
     @State private var remoteImageQuality: RemoteImageQuality = .automatic
     @State private var showSession = false
@@ -103,6 +104,11 @@ struct ConnectionView: View {
         }
         .appDialog(updateAlertTitle, isPresented: $updater.showResult, message: updateAlertMessage, buttons: [.cancel(L("OK"))])
         // Hosted on a background view so it never competes with the incoming-request sheet.
+        // Hosted on a background view so it never competes with the incoming-request sheet.
+        .background(EmptyView().sheet(isPresented: Binding(get: { securityCheck.challenge != nil },
+                                                            set: { if !$0 { securityCheck.cancel() } })) {
+            SecurityCheckSheet(center: securityCheck).appLanguage()
+        })
         .background(EmptyView().sheet(isPresented: $updater.showSheet) {
             UpdateSheet(updater: updater, endsConnections: model.isSessionActive || hosting.viewer != nil)
                 .appLanguage()

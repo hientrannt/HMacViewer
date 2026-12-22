@@ -64,4 +64,8 @@
     <string name="file_sent">Sent %1$s</string>
     <string name="file_saved">Saved %1$s in Download/HViewer</string>
     <string name="file_save_failed">The file could not be saved.</string>
+    <string name="security_check">Security check</string>
+    <string name="security_check_message">UltraViewer runs a quick security check for this device. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment.</string>
+    <string name="security_check_failed">The security check page could not be opened. Check the internet connection and try again.</string>
+    <string name="reload">Reload</string>
 </resources>

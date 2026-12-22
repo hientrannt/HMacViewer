@@ -21,11 +21,13 @@ pub struct Registration {
 impl Registration {
     /// The 28-field command 3 plaintext.
     pub fn text(&self) -> Result<String> {
+        // Field 27: the answer of the last security check (see `verification`).
+        let security_answer = crate::verification::answer();
         join_fields(&[
             "3", &self.device_identity, &self.password, "0", &self.local_address, "0",
             &self.computer_name_b64, CLIENT_VERSION, &self.mac_address, "", &self.operating_system,
             "0", "", &self.custom_password, "0", "", &self.user_name, "0", "0", "0", "0", "0",
-            "0", "0", "0", "", "", "",
+            "0", "0", "0", "", "", &security_answer,
         ])
     }
 }

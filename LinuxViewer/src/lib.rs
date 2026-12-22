@@ -22,4 +22,5 @@ pub mod screen;
 pub mod tls;
 #[cfg(feature = "desktop")]
 pub mod ui;
+pub mod verification;
 pub mod wire;

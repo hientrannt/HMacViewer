@@ -57,6 +57,9 @@ enum MacRegistrationProfile {
     private static let storageLock = NSLock()
     private static let maximumProfileBytes = 65_536
 
+    /// The UltraViewer version this app registers as.
+    static let clientVersion = "6.6.133"
+
     static func loadOrCreate(forHosting: Bool = false, regeneratePassword: Bool = false,
                              regenerateIdentity: Bool = false) throws -> ClientRegistration.Request {
         let directory = try profileDirectory(forHosting: forHosting)
@@ -64,9 +67,12 @@ enum MacRegistrationProfile {
         let environment = Environment(network: try discoverNetwork(), hostName: customDisplayName() ?? process.hostName,
                                       userName: NSUserName(), operatingSystem: process.operatingSystemVersion)
         // Only the host registers the master password; outgoing connections never do.
-        return try loadOrCreate(in: directory, environment: environment, regeneratePassword: regeneratePassword,
-                                regenerateIdentity: regenerateIdentity,
-                                masterPasswordProof: forHosting ? masterPasswordProof(in: directory) : "")
+        var request = try loadOrCreate(in: directory, environment: environment, regeneratePassword: regeneratePassword,
+                                       regenerateIdentity: regenerateIdentity,
+                                       masterPasswordProof: forHosting ? masterPasswordProof(in: directory) : "")
+        // The security check answer is sent, not stored in the profile.
+        request.captchaToken = SecurityCheckCenter.answer
+        return request
     }
 
     private static func profileDirectory(forHosting: Bool) throws -> URL {
@@ -242,7 +248,7 @@ enum MacRegistrationProfile {
         .init(deviceIdentity: credentials.deviceIdentity, password: credentials.password,
               localAddress: environment.network.address,
               computerNameUTF8Base64: Data(environment.hostName.utf8).base64EncodedString(),
-              clientVersion: "6.6.133", macAddress: environment.network.macAddress,
+              clientVersion: clientVersion, macAddress: environment.network.macAddress,
               diskIdentity: "", operatingSystem: operatingSystemWireValue(environment.operatingSystem),
               installerReferral: 0, customPassword: "", usesProxy: false, quickSupportMetadata: "",
               userNameWireValue: userNameWireValue(environment.userName), activeSessionID: 0,

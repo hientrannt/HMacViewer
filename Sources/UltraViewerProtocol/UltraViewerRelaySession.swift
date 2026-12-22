@@ -99,6 +99,7 @@ public actor UltraViewerRelaySession {
         case alreadyOpen, invalidPartner, notConnected, timedOut, closed
         case wrongPassword, lookupRejected(Int32), invalidLookupRoute, partnerBlocked
         case unsupportedVersion, malformedInitialization, consumerTooSlow, viewOnly
+        case verificationRequired(UltraViewerVerification.Challenge)
 
         public var errorDescription: String? {
             switch self {
@@ -115,6 +116,7 @@ public actor UltraViewerRelaySession {
             case .malformedInitialization: "The Windows computer returned incomplete screen information."
             case .consumerTooSlow: "The remote session could not deliver its status updates."
             case .viewOnly: "The Windows computer has enabled view-only access."
+            case .verificationRequired: UltraViewerVerification.message
             }
         }
     }
@@ -334,6 +336,9 @@ public actor UltraViewerRelaySession {
     private func consumeCommand(_ bytes: Data, token: UUID) async throws {
         guard case let .system(payload) = try RelayEnvelope.decode(bytes),
               let config = configuration else { return }
+        if phase == .registering, let challenge = UltraViewerVerification.Challenge(command: payload) {
+            throw Failure.verificationRequired(challenge)
+        }
         if phase == .registering, payload.starts(with: Data("3:".utf8)) {
             let reply = try ClientRegistration.Reply.parse(payload)
             registrationReply = reply

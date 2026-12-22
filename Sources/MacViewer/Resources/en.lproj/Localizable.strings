@@ -557,3 +557,12 @@
 "Enter the computer's address, for example 192.168.1.20 or 192.168.1.20:5901." = "Enter the computer's address, for example 192.168.1.20 or 192.168.1.20:5901.";
 "Computer audio is unavailable for VNC and RDP connections." = "Computer audio is unavailable for VNC and RDP connections.";
 "Sign-in failed. Check the user name and password, and that Remote Desktop is turned on." = "Sign-in failed. Check the user name and password, and that Remote Desktop is turned on.";
+
+/* Security check */
+"Reload" = "Reload";
+"Security check" = "Security check";
+"The security check page could not be opened." = "The security check page could not be opened.";
+"The security check page could not be opened. Check the internet connection and try again." = "The security check page could not be opened. Check the internet connection and try again.";
+"Try again" = "Try again";
+"UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer is asking for a security check. Complete it to continue.";
+"UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment." = "UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment.";

@@ -220,6 +220,32 @@ pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_native
     env.new_string(message).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
+/// The page of the security check UltraViewer asked for at the last
+/// registration (its command 60), or null when none is open.
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSecurityCheckUrl(
+    mut env: JNIEnv, _: JClass, language: JString) -> jstring {
+    let language = string(&mut env, &language);
+    match linuxviewer::verification::pending() {
+        Some(challenge) => env.new_string(challenge.page_url(&language)).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// Keeps the answer of the security check for the next registration. `text`
+/// is the page's HTML when `page` is set, else the answer the page handed over.
+/// False when it holds no usable answer.
+#[no_mangle]
+pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_nativeSecurityCheckAnswer(
+    mut env: JNIEnv, _: JClass, text: JString, page: jboolean) -> jboolean {
+    let text = string(&mut env, &text);
+    let answer = if page != JNI_FALSE { linuxviewer::verification::answer_in_page(&text) } else { Some(text) };
+    match answer {
+        Some(a) if linuxviewer::verification::set_answer(&a) => JNI_TRUE,
+        _ => JNI_FALSE,
+    }
+}
+
 /// The next queued event, or null. A `C:` event also refreshes the
 /// coordinate origin and whether the partner accepts keyboard input.
 #[no_mangle]

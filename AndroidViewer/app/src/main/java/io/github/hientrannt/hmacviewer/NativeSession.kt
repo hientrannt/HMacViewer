@@ -14,6 +14,10 @@ object NativeSession {
     @JvmStatic external fun nativeConnectDirect(protocol: Int, host: String, port: Int, username: String,
                                                 password: String, width: Int, height: Int): Long
     @JvmStatic external fun nativeLastError(): String
+    /** The page of the security check UltraViewer asked for at the last registration, or null. */
+    @JvmStatic external fun nativeSecurityCheckUrl(language: String): String?
+    /** Keeps the check's answer (the page's HTML when [page] is set); false if there is none in it. */
+    @JvmStatic external fun nativeSecurityCheckAnswer(text: String, page: Boolean): Boolean
 
     /**
      * Next event or null: `S:status`, `C:width:height`, `V:0|1`, `X:reason`, `M:chat`,

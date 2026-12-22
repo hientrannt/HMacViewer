@@ -1,4 +1,5 @@
 import SwiftUI
+import UltraViewerProtocol
 import UniformTypeIdentifiers
 import UIKit
 
@@ -21,6 +22,12 @@ private struct RemoteScreen: UIViewRepresentable {
     func updateUIView(_ view: RemoteScreenView, context: Context) {
         if view.image !== image { view.image = image }
     }
+}
+
+/// Identifies a security check for `sheet(item:)`.
+private struct SecurityCheckItem: Identifiable {
+    let challenge: UltraViewerVerification.Challenge
+    var id: String { challenge.esc + "\u{1F}" + challenge.extra }
 }
 
 /// Full-screen session with a floating toolbar.
@@ -75,6 +82,11 @@ struct SessionScreen: View {
         .animation(.easeInOut(duration: 0.2), value: model.notice)
         .sheet(isPresented: $model.chatVisible, onDismiss: { holder.view.focusHardwareKeyboard() }) {
             ChatSheet(model: model)
+        }
+        .sheet(item: Binding(get: { model.securityCheck.map(SecurityCheckItem.init) }, set: { _ in })) { item in
+            SecurityCheckSheet(challenge: item.challenge,
+                               onAnswer: { model.completeSecurityCheck(answer: $0) },
+                               onCancel: { model.cancelSecurityCheck() })
         }
         .background(
             Color.clear.alert("Receive a file?", isPresented: Binding(

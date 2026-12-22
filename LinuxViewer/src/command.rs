@@ -13,6 +13,10 @@ use std::time::{Duration, Instant};
 
 pub const COMMAND_HOST: &str = "functions3.ultraviewer.net";
 pub const COMMAND_PORT: u16 = 443;
+/// Command 60 answers the registration with a security check (the Windows
+/// client's CAPTCHA). Apps with a web view show it (see `verification`); the
+/// desktop LinuxViewer cannot yet.
+pub const VERIFICATION_REQUIRED: &str = "UltraViewer is asking this computer for a security check that this app cannot show yet. This can happen after many connections in a short time. Wait a while or switch to another network, then try again.";
 /// Deadline for the `3:` and `8:` replies (Swift armDeadline).
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(20);
 /// frmMain.tmPingServer interval.
@@ -35,21 +39,48 @@ impl CommandConnection {
     /// Opens the command channel, sends registration and waits for the `3:` reply.
     pub fn register(registration: &Registration) -> Result<Self> {
         let text = registration.text()?;
+        crate::verification::set_pending(None);
         let (mut reader, writer) = tls::open(COMMAND_HOST, COMMAND_PORT, COMMAND_HOST)?;
         let sender = CommandSender { writer };
         sender.send(text.as_bytes())?;
         let deadline = Instant::now() + REPLY_TIMEOUT;
+        // What the server sent instead of the `3:` reply, for the error text:
+        // without it a refused registration looks the same as a dead network.
+        let mut other: Vec<String> = Vec::new();
+        let mut skipped = 0usize;
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
-            let Some(payload) = recv_system(&mut reader, left)? else {
-                sender.shutdown();
-                return Err("UltraViewer did not answer the registration. Check the connection and try again.".into());
-            };
-            if payload.starts_with(b"3:") {
-                let reply = messages::parse_registration_reply(&payload)?;
-                return Ok(CommandConnection { reader, sender, reply });
+            if left.is_zero() {
+                break;
+            }
+            let Some(frame) = reader.recv_timeout(Some(left))? else { break };
+            match decode_envelope(&frame) {
+                Ok(Envelope::System(p)) if p.starts_with(b"3:") => {
+                    let reply = messages::parse_registration_reply(&p)?;
+                    return Ok(CommandConnection { reader, sender, reply });
+                }
+                Ok(Envelope::System(p)) => {
+                    if let Some(challenge) = crate::verification::Challenge::parse(&p) {
+                        crate::verification::set_pending(Some(challenge));
+                        sender.shutdown();
+                        return Err(VERIFICATION_REQUIRED.into());
+                    }
+                    if other.len() < 4 {
+                        let head = &p[..p.len().min(120)];
+                        other.push(String::from_utf8_lossy(head).chars().filter(|c| !c.is_control()).collect());
+                    }
+                }
+                _ => skipped += 1,
             }
         }
+        sender.shutdown();
+        let mut detail = String::new();
+        if !other.is_empty() {
+            detail = format!(" (it sent: {})", other.join(" | "));
+        } else if skipped > 0 {
+            detail = format!(" (it sent {skipped} other messages)");
+        }
+        Err(format!("UltraViewer did not answer the registration{detail}. Check the connection and try again.").into())
     }
 
     pub fn registration(&self) -> &RegistrationReply {
