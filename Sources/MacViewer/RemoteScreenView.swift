@@ -65,6 +65,7 @@ final class RemoteScreenNSView: NSView {
     var inputEnabled = false {
         didSet {
             if oldValue && !inputEnabled {
+                setLocalPointer(inside: false)
                 discardComposition()
                 rawKeysDown.removeAll()
                 modifierKeysDown.removeAll()
@@ -94,6 +95,13 @@ final class RemoteScreenNSView: NSView {
     private var suppressedMouseUpButtons: Set<Int> = []
     private var keyWindowObserver: NSObjectProtocol?
     private var pointerTrackingArea: NSTrackingArea?
+    /// True while the Mac pointer is over the remote image with control on.
+    /// The system cursor then takes the remote shape and moves with the hand
+    /// at once, instead of a drawn cursor that waits a network round trip
+    /// for the remote position.
+    private var localPointerInside = false
+    private var localCursorCache: (source: CGImage, scale: CGFloat, cursor: NSCursor)?
+    private weak var appliedCursor: NSCursor?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { inputEnabled }
@@ -183,6 +191,11 @@ final class RemoteScreenNSView: NSView {
     }
 
     private func updateRemoteCursor() {
+        if localPointerInside {
+            cursorLayer.isHidden = true
+            applyLocalCursor()
+            return
+        }
         guard let image, let cursor = remoteCursor, let position = cursor.position,
               position.x >= 0, position.y >= 0,
               position.x < CGFloat(image.width), position.y < CGFloat(image.height) else {
@@ -203,7 +216,7 @@ final class RemoteScreenNSView: NSView {
         if let pointerTrackingArea { removeTrackingArea(pointerTrackingArea) }
         let area = NSTrackingArea(
             rect: .zero,
-            options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect],
             owner: self,
             userInfo: nil
         )
@@ -223,6 +236,46 @@ final class RemoteScreenNSView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) { sendMovement(event) }
+    override func mouseExited(with event: NSEvent) { setLocalPointer(inside: false) }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if localPointerInside { applyLocalCursor() } else { super.cursorUpdate(with: event) }
+    }
+
+    /// The remote cursor shape at the size it is drawn on screen.
+    private func localCursor() -> NSCursor? {
+        guard let image, let remote = remoteCursor else { return nil }
+        let rect = imageRect
+        guard rect.width > 0 else { return nil }
+        let scale = min(max(rect.width / CGFloat(image.width), 0.5), 2)
+        if let cached = localCursorCache, cached.source === remote.image, cached.scale == scale {
+            return cached.cursor
+        }
+        let size = NSSize(width: CGFloat(remote.image.width) * scale, height: CGFloat(remote.image.height) * scale)
+        let cursor = NSCursor(image: NSImage(cgImage: remote.image, size: size),
+                              hotSpot: NSPoint(x: remote.hotSpot.x * scale, y: remote.hotSpot.y * scale))
+        localCursorCache = (remote.image, scale, cursor)
+        return cursor
+    }
+
+    private func applyLocalCursor() {
+        let cursor = localCursor() ?? NSCursor.arrow
+        guard cursor !== appliedCursor else { return }
+        cursor.set()
+        appliedCursor = cursor
+    }
+
+    private func setLocalPointer(inside: Bool) {
+        guard inside != localPointerInside else { return }
+        localPointerInside = inside
+        appliedCursor = nil
+        if inside {
+            applyLocalCursor()
+        } else {
+            NSCursor.arrow.set()
+        }
+        needsDisplay = true
+    }
     override func mouseDragged(with event: NSEvent) { sendMovement(event) }
     override func rightMouseDragged(with event: NSEvent) { sendMovement(event) }
     override func otherMouseDragged(with event: NSEvent) { sendMovement(event) }
@@ -359,7 +412,11 @@ final class RemoteScreenNSView: NSView {
     }
 
     private func sendMovement(_ event: NSEvent) {
-        guard inputEnabled, let point = remotePoint(for: event) else { return }
+        guard inputEnabled, let point = remotePoint(for: event) else {
+            setLocalPointer(inside: false)
+            return
+        }
+        setLocalPointer(inside: true)
         onInput?(.pointerMoved(x: point.x, y: point.y))
     }
 
