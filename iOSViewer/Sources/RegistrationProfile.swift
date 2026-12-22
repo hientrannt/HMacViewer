@@ -19,17 +19,20 @@ enum RegistrationProfile {
     static func loadOrCreate() throws -> ClientRegistration.Request {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
-        let directory = support.appendingPathComponent("HViewer", isDirectory: true)
+        // The folder keeps the app's first name. It holds this device's identity:
+        // under another name an update would register as a new device, which
+        // UltraViewer answers with a security check.
+        let directory = support.appendingPathComponent("HMacViewer", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("registration.json")
         let stored = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(ClientRegistration.Request.self, from: $0) }
         let identity = stored?.deviceIdentity ?? deviceIdentity(UUID())
         let password = stored?.password ?? (0..<8).map { _ in String(Int.random(in: 0...9)) }.joined()
         let version = ProcessInfo.processInfo.operatingSystemVersion
-        let request = ClientRegistration.Request(
+        var request = ClientRegistration.Request(
             deviceIdentity: identity, password: password, localAddress: try localAddress(),
             computerNameUTF8Base64: Data(UIDevice.current.model.utf8).base64EncodedString(),
-            clientVersion: "6.6.133", macAddress: hardwareAddress(for: identity), diskIdentity: "",
+            clientVersion: clientVersion, macAddress: hardwareAddress(for: identity), diskIdentity: "",
             operatingSystem: "\(version.patchVersion)|\(version.majorVersion)|0|\(version.minorVersion)|0|0",
             installerReferral: 0, customPassword: "", usesProxy: false, quickSupportMetadata: "",
             userNameWireValue: "mobile", activeSessionID: 0, processSessionID: 0, preferredIDText: "0",
@@ -37,13 +40,18 @@ enum RegistrationProfile {
             systemVolumeInformationCreationTicks: "0", licenseContext1: "", licenseContext2: "", captchaToken: "")
         _ = try request.encode()
         try JSONEncoder().encode(request).write(to: file, options: [.atomic, .completeFileProtection])
+        // The security check answer is sent, not stored in the profile.
+        request.captchaToken = SecurityCheckAnswer.current
         return request
     }
+
+    /// The UltraViewer version this app registers as.
+    static let clientVersion = "6.6.133"
 
     /// Name shown to the partner: ASCII only, at most 20 characters.
     static var loginDisplayName: String {
         let name = UIDevice.current.model.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == " ") }
-        return name.isEmpty ? "HViewer" : "HViewer \(name)".prefix(20).description
+        return name.isEmpty ? "HRemote" : "HRemote \(name)".prefix(20).description
     }
 
     private static func deviceIdentity(_ uuid: UUID) -> String {

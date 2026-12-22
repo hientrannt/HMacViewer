@@ -2,7 +2,7 @@
 name = "hmacviewer-android"
 version = "0.1.0"
 edition = "2021"
-description = "JNI bridge between the HViewer Android app and the LinuxViewer protocol core"
+description = "JNI bridge between the HRemote Android app and the LinuxViewer protocol core"
 license = "MIT"
 publish = false
 

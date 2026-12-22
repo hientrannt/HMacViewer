@@ -6,7 +6,7 @@ set -euo pipefail
 project_root="${0:A:h:h}"
 cd "$project_root"
 if (( $# != 3 )); then
-  print -u2 "Usage: scripts/make_dmg.sh <HViewer.app> <version> <output.dmg>"
+  print -u2 "Usage: scripts/make_dmg.sh <HRemote.app> <version> <output.dmg>"
   exit 2
 fi
 app_path="${1:A}"
@@ -47,5 +47,5 @@ hide_extensions = [appname]
 SETTINGS
 
 rm -f "$output_path"
-python3 -m dmgbuild -s "$work_directory/settings.py" "HViewer $version" "$output_path"
+python3 -m dmgbuild -s "$work_directory/settings.py" "HRemote $version" "$output_path"
 print "DMG ready: $output_path"

@@ -22,7 +22,7 @@ struct UpdateSheet: View {
                     .resizable().frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     if let release = updater.availableRelease {
-                        Text("HViewer \(release.version) is available").font(.title3.weight(.semibold))
+                        Text("HRemote \(release.version) is available").font(.title3.weight(.semibold))
                     }
                     Text("You have version \(updater.currentVersion).")
                         .font(.callout).foregroundColor(.secondary)

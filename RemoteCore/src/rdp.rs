@@ -43,7 +43,7 @@ async fn session(params: &ConnectParams, shared: &Shared, mut commands: Unbounde
         .with_destination(Destination::from_parts(params.host.clone(), params.port))
         .with_username(username)
         .with_password(params.password.clone())
-        .with_client_name("HViewer")
+        .with_client_name("HRemote")
         .with_client_build(1)
         .with_client_dir("C:\\Windows\\System32\\mstscax.dll")
         .with_platform(ironrdp_pdu::rdp::capability_sets::MajorPlatformType::UNSPECIFIED)

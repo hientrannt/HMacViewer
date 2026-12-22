@@ -51,9 +51,9 @@ func render(scale: CGFloat, to url: URL) throws {
     let muted = NSColor(calibratedRed: 0.36, green: 0.40, blue: 0.48, alpha: 1)
     let accent = NSColor(calibratedRed: 0.16, green: 0.47, blue: 0.96, alpha: 1)
 
-    drawCentered("Kéo HViewer vào Applications để cài đặt", y: 40,
+    drawCentered("Kéo HRemote vào Applications để cài đặt", y: 40,
                  font: .systemFont(ofSize: 20, weight: .semibold), color: ink)
-    drawCentered("Drag HViewer to Applications to install", y: 70,
+    drawCentered("Drag HRemote to Applications to install", y: 70,
                  font: .systemFont(ofSize: 14, weight: .regular), color: muted)
 
     // Dashed arrow between the two icons.
@@ -76,7 +76,7 @@ func render(scale: CGFloat, to url: URL) throws {
 
     // Short next-steps guide under the icons.
     let steps = [
-        "1. Mở HViewer từ Applications  ·  Open HViewer from Applications",
+        "1. Mở HRemote từ Applications  ·  Open HRemote from Applications",
         "2. Kết nối: nhập ID và mật khẩu của đối tác  ·  Connect: enter the partner's ID and password",
         "3. Chia sẻ: cấp quyền Ghi màn hình và Trợ năng  ·  Share: allow Screen Recording and Accessibility",
     ]

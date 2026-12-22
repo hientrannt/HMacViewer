@@ -43,6 +43,10 @@ final class SessionModel: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var image: CGImage?
     @Published private(set) var viewOnly = false
+    /// UltraViewer answered the registration with a security check; the
+    /// session screen shows it and the connection is retried once it passes.
+    @Published private(set) var securityCheck: UltraViewerVerification.Challenge?
+    private var retryConnect: (() -> Void)?
     @Published var sharpImage = false {
         didSet { applyQuality() }
     }
@@ -105,10 +109,33 @@ final class SessionModel: ObservableObject {
                 for try await event in events { handle(event) }
                 end(String(localized: "The session ended."))
             } catch is CancellationError {
+            } catch UltraViewerRelaySession.Failure.verificationRequired(let challenge) {
+                retryConnect = { [weak self] in
+                    self?.connect(id: id, password: password, screenWidth: screenWidth, screenHeight: screenHeight)
+                }
+                securityCheck = challenge
             } catch {
                 end(error.localizedDescription)
             }
         }
+    }
+
+    /// The check passed: keep its answer for registration and connect again.
+    func completeSecurityCheck(answer: String) {
+        guard securityCheck != nil, let answer = UltraViewerVerification.validAnswer(answer) else { return }
+        SecurityCheckAnswer.store(answer)
+        securityCheck = nil
+        status = ""
+        let retry = retryConnect
+        retryConnect = nil
+        retry?()
+    }
+
+    func cancelSecurityCheck() {
+        guard securityCheck != nil else { return }
+        securityCheck = nil
+        retryConnect = nil
+        end(UltraViewerVerification.message)
     }
 
     private func connectDirect(_ target: DirectTarget, password: String, width: Int, height: Int) {
@@ -284,7 +311,7 @@ final class SessionModel: ObservableObject {
     }
 
     /// Received files go to the app's Documents/Received folder (Files app →
-    /// On My iPhone → HViewer).
+    /// On My iPhone → HRemote).
     func acceptFile(_ offer: FileTransferOffer) {
         fileOffers.removeAll { $0.transferID == offer.transferID }
         guard direct == nil else { return }

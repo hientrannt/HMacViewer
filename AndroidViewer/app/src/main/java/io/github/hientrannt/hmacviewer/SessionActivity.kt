@@ -217,7 +217,7 @@ class SessionActivity : Activity(), RemoteInputSink {
             NativeSession.nativeConnectDirect(protocol, host, port, intent.getStringExtra(EXTRA_USER).orEmpty(), password, w, h)
         }
         if (handle == 0L) {
-            showEnded(NativeSession.nativeLastError())
+            if (!offerSecurityCheck()) showEnded(NativeSession.nativeLastError())
         } else {
             screen.postOnAnimation(tick)
         }
@@ -250,7 +250,7 @@ class SessionActivity : Activity(), RemoteInputSink {
                     }
                 }
                 'V' -> if (body == "1") Toast.makeText(this, R.string.view_only, Toast.LENGTH_LONG).show()
-                'X' -> { closeSession(); showEnded(body); return }
+                'X' -> { closeSession(); if (!offerSecurityCheck()) showEnded(body); return }
                 'M' -> receiveChat(body)
                 'T' -> { peerTyping = body == "1"; renderChat() }
                 'P' -> receiveClipboard(body)
@@ -324,6 +324,19 @@ class SessionActivity : Activity(), RemoteInputSink {
     @Deprecated("Back confirms disconnecting")
     override fun onBackPressed() = confirmDisconnect()
 
+    /**
+     * UltraViewer can answer the registration with a security check instead of
+     * an ID. Shows it and connects again once it is passed; false if none is open.
+     */
+    private fun offerSecurityCheck(): Boolean {
+        if (directSession || ended || isFinishing) return false
+        val language = if (resources.configuration.locales[0].language == "vi") "vi" else "en"
+        val url = NativeSession.nativeSecurityCheckUrl(language) ?: return false
+        ended = true
+        SecurityCheckDialog(this, url) { passed -> if (passed) recreate() else finish() }.show()
+        return true
+    }
+
     private fun showEnded(reason: String) {
         if (ended || isFinishing) return
         ended = true
@@ -395,7 +408,7 @@ class SessionActivity : Activity(), RemoteInputSink {
     private fun receiveClipboard(text: String) {
         if (!shareClipboard || text.isEmpty() || text == lastClip) return
         lastClip = text
-        clipboard.setPrimaryClip(ClipData.newPlainText("HViewer", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("HRemote", text))
         // Android 13+ shows its own "copied" confirmation.
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.clipboard_from_computer, Toast.LENGTH_SHORT).show()
     }
@@ -661,7 +674,7 @@ class SessionActivity : Activity(), RemoteInputSink {
         }
     }
 
-    /** Download/HViewer on Android 10+, the app's own Download folder before. */
+    /** Download/HRemote on Android 10+, the app's own Download folder before. */
     private fun saveToDownloads(source: File, name: String): Uri? {
         val ext = name.substringAfterLast('.', "").lowercase()
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
@@ -669,7 +682,7 @@ class SessionActivity : Activity(), RemoteInputSink {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HViewer")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HRemote")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null

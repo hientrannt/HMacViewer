@@ -1,14 +1,14 @@
-name: HViewer
+name: HRemote
 options:
   bundleIdPrefix: io.github.hientrannt
   deploymentTarget:
     iOS: "16.0"
   developmentLanguage: en
 packages:
-  HViewerCore:
+  HRemoteCore:
     path: ..
 targets:
-  HViewer:
+  HRemote:
     type: application
     platform: iOS
     scheme: {}
@@ -16,9 +16,9 @@ targets:
       - Sources
       - Resources
     dependencies:
-      - package: HViewerCore
+      - package: HRemoteCore
         product: UltraViewerProtocol
-      - package: HViewerCore
+      - package: HRemoteCore
         product: RemoteCoreKit
     settings:
       base:
@@ -29,7 +29,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: HViewer
+        INFOPLIST_KEY_CFBundleDisplayName: HRemote
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # Scene support lets iOS give the app the whole display (foldables,
@@ -38,11 +38,11 @@ targets:
         INFOPLIST_KEY_UIRequiresFullScreen: NO
         # Trackpad and mouse clicks arrive as pointer touches, not finger taps.
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
-        # Received files show in the Files app (On My iPhone → HViewer).
+        # Received files show in the Files app (On My iPhone → HRemote).
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "HViewer connects directly to a computer on the same network for a faster session."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "HRemote connects directly to a computer on the same network for a faster session."
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         CODE_SIGN_STYLE: Automatic
