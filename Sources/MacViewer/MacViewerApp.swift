@@ -69,7 +69,7 @@ struct MacViewerSettings: View {
     @AppStorage(ConnectionView.autoFullScreenKey) private var autoFullScreen = true
     @AppStorage("MacViewer.scrollSensitivity") private var scrollSensitivity = 1.0
     @AppStorage(AppLanguage.defaultsKey) private var language = AppLanguage.system.rawValue
-    @AppStorage(SessionToolsModel.shareClipboardKey) private var shareClipboard = false
+    @AppStorage(SessionToolsModel.shareClipboardKey) private var shareClipboard = true
     @AppStorage(MacRegistrationProfile.displayNameKey) private var displayName = ""
     @AppStorage(ReceivedFilesFolder.key) private var receivedFolder = ""
     @AppStorage(FramedTCPTransport.skipCertificateCheckKey) private var skipCertificateCheck = false

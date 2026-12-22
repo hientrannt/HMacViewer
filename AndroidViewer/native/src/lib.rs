@@ -455,7 +455,16 @@ pub extern "system" fn Java_io_github_hientrannt_hmacviewer_NativeSession_native
         return;
     }
     let text = string(&mut env, &text);
-    send(s, input::text_packets(&text, false));
+    // The Windows host loses and repeats characters when a long run of key
+    // packets arrives in one burst, so leave a few milliseconds between pairs.
+    let packets = input::text_packets(&text, false);
+    let pairs = packets.len() / 2;
+    for (i, pair) in packets.chunks(2).enumerate() {
+        send(s, pair.to_vec());
+        if i + 1 < pairs {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
 }
 
 /// A Windows virtual key; `ch` is the character Windows reports with it (0 if none).

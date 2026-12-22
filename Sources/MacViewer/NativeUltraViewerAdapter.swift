@@ -107,6 +107,9 @@ final class NativeUltraViewerAdapter: MacViewerSessionAdapter {
         return pair.stream
     }
 
+    /// Pause between the down/up pairs of typed text, in nanoseconds.
+    private static let textPairInterval: UInt64 = 5_000_000
+
     func send(_ input: RemoteInput) async throws {
         guard let engine, let peer else { throw UltraViewerRelaySession.Failure.notConnected }
         let token = generation
@@ -126,11 +129,19 @@ final class NativeUltraViewerAdapter: MacViewerSessionAdapter {
                 y: min(max(0, y), peer.height - 1) + Int(peer.virtualTop))
         default: translated = input
         }
-        for payload in encoder?.encode(translated) ?? [] {
+        let payloads = encoder?.encode(translated) ?? []
+        var paced = false
+        if case .text = input { paced = true }
+        for (index, payload) in payloads.enumerated() {
             try Task.checkCancellation()
             guard generation == token else { throw CancellationError() }
             guard allowsInput || input == .releaseAll else { throw UltraViewerRelaySession.Failure.viewOnly }
             try await engine.send(payload)
+            // The Windows host loses and repeats characters when a long run
+            // of text key pairs arrives in one burst, so space the pairs out.
+            if paced, index % 2 == 1, index + 1 < payloads.count {
+                try await Task.sleep(nanoseconds: Self.textPairInterval)
+            }
         }
     }
 
