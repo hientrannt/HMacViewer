@@ -66,4 +66,25 @@
     <string name="security_check_message">UltraViewer yêu cầu kiểm tra bảo mật nhanh. Việc này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Hãy nhập mã hiển thị bên dưới rồi bấm xác nhận để tiếp tục.</string>
     <string name="security_check_failed">Không mở được trang kiểm tra bảo mật. Kiểm tra kết nối Internet rồi thử lại.</string>
     <string name="reload">Tải lại</string>
+    <string name="host_open">Cho máy khác điều khiển điện thoại này</string>
+    <string name="host_title">Chia sẻ điện thoại này</string>
+    <string name="host_intro">Điện thoại hoặc máy tính khác có HRemote hay UltraViewer có thể xem và điều khiển màn hình này. Bấm Bắt đầu chia sẻ, rồi nhập ID và mật khẩu hiện ở đây vào máy kia. Mỗi kết nối đều phải được bạn chấp nhận tại đây.</string>
+    <string name="host_start">Bắt đầu chia sẻ</string>
+    <string name="host_stop">Dừng chia sẻ</string>
+    <string name="host_starting">Đang lấy ID của điện thoại này…</string>
+    <string name="host_id_password">ID  %1$s\nMật khẩu  %2$s</string>
+    <string name="host_enter_on_other">Nhập ID và mật khẩu này vào máy kia.</string>
+    <string name="host_waiting">Đang chờ kết nối · ID %1$s</string>
+    <string name="host_connected">Đã kết nối: %1$s</string>
+    <string name="host_request_title">Có kết nối đến</string>
+    <string name="host_request">%1$s (ID %2$s) muốn truy cập điện thoại này.</string>
+    <string name="host_allow_control">Cho điều khiển</string>
+    <string name="host_allow_view">Chỉ cho xem</string>
+    <string name="host_decline">Từ chối</string>
+    <string name="host_stopped">Đã dừng chia sẻ</string>
+    <string name="host_capture_failed">Không quay được màn hình.</string>
+    <string name="host_control_on">Đã sẵn sàng điều khiển: máy kia có thể chạm và gõ trên điện thoại này.</string>
+    <string name="host_control_off">Chưa bật dịch vụ Trợ năng nên máy kia chỉ xem được. Để máy kia chạm và gõ được, hãy bật HRemote trong Trợ năng › Ứng dụng đã cài đặt. Nếu Android báo cài đặt bị hạn chế, mở Thông tin ứng dụng của app này, bấm ⋮ rồi chọn Cho phép cài đặt bị hạn chế.</string>
+    <string name="host_open_accessibility">Mở cài đặt Trợ năng</string>
+    <string name="control_service_description">Cho phép thiết bị mà bạn đã chấp nhận chạm và gõ trên điện thoại này trong lúc bạn chia sẻ bằng HRemote. Dịch vụ không làm gì nếu bạn chưa bắt đầu chia sẻ và chưa chấp nhận kết nối.</string>
 </resources>

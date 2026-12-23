@@ -228,7 +228,7 @@ struct Clipboard {
 }
 
 impl Clipboard {
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", feature = "desktop"))]
     fn start(wake: mpsc::Sender<Event>) -> Option<Self> {
         let mut board = match arboard::Clipboard::new() {
             Ok(b) => b,
@@ -265,7 +265,7 @@ impl Clipboard {
         Some(Clipboard { enabled: false, set_tx, changed_rx })
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(all(target_os = "linux", feature = "desktop")))]
     fn start(wake: mpsc::Sender<Event>) -> Option<Self> {
         let _ = wake;
         eprintln!("Clipboard sharing is only available on Linux.");

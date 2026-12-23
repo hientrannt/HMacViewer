@@ -68,4 +68,25 @@
     <string name="security_check_message">UltraViewer asks for a quick security check. This can happen after many connections in a short time. Type the code shown below and confirm to continue.</string>
     <string name="security_check_failed">The security check page could not be opened. Check the internet connection and try again.</string>
     <string name="reload">Reload</string>
+    <string name="host_open">Let another device control this phone</string>
+    <string name="host_title">Share this phone</string>
+    <string name="host_intro">Another phone or computer with HRemote or UltraViewer can see this screen and control it. Start sharing, then enter the ID and password shown here on the other device. You approve each connection here.</string>
+    <string name="host_start">Start sharing</string>
+    <string name="host_stop">Stop sharing</string>
+    <string name="host_starting">Getting this phone\'s ID…</string>
+    <string name="host_id_password">ID  %1$s\nPassword  %2$s</string>
+    <string name="host_enter_on_other">Enter this ID and password on the other device.</string>
+    <string name="host_waiting">Waiting for a connection · ID %1$s</string>
+    <string name="host_connected">Connected: %1$s</string>
+    <string name="host_request_title">Incoming connection</string>
+    <string name="host_request">%1$s (ID %2$s) wants to access this phone.</string>
+    <string name="host_allow_control">Allow control</string>
+    <string name="host_allow_view">View only</string>
+    <string name="host_decline">Decline</string>
+    <string name="host_stopped">Sharing stopped</string>
+    <string name="host_capture_failed">The screen could not be captured.</string>
+    <string name="host_control_on">Control is ready: the other device can touch and type on this phone.</string>
+    <string name="host_control_off">Without the accessibility service the other device can only watch. To let it touch and type, turn on HRemote under Accessibility › Installed apps. If Android says the setting is restricted, open this app\'s App info, tap ⋮ and choose Allow restricted settings.</string>
+    <string name="host_open_accessibility">Open Accessibility settings</string>
+    <string name="control_service_description">Lets a device you approved touch and type on this phone while you share it with HRemote. It does nothing unless you start sharing and accept the connection.</string>
 </resources>

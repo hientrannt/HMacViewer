@@ -11,7 +11,7 @@ pub mod console;
 pub mod cursor;
 pub mod direct;
 pub mod files;
-#[cfg(feature = "desktop")]
+#[cfg(feature = "host")]
 pub mod host;
 pub mod input;
 #[cfg(feature = "desktop")]

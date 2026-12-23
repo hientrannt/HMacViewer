@@ -16,6 +16,8 @@ use linuxviewer::files;
 use linuxviewer::input::{self, KEY_DOWN, KEY_UP, SYS_KEY_DOWN, SYS_KEY_UP};
 use linuxviewer::profile::Profile;
 
+mod host;
+
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 
 /// Field separator inside file transfer events.
