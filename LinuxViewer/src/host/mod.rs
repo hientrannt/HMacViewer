@@ -9,7 +9,7 @@ pub mod session;
 pub mod tools;
 #[cfg(all(target_os = "linux", feature = "wayland"))]
 pub mod wayland;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "desktop"))]
 pub mod x11;
 
 use crate::profile::Profile;
@@ -76,7 +76,7 @@ pub fn run(profile: Profile) -> Result<()> {
     run_with(profile, Options::default())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "desktop"))]
 pub fn run_with(profile: Profile, opts: Options) -> Result<()> {
     let backend = open_backend(opts.backend)?;
     runner::run(&profile.registration, Profile::master_password_proof()?, backend, &opts)
@@ -87,7 +87,7 @@ pub const X11_HINT: &str = "Wayland hosting needs xdg-desktop-portal with Remote
 \"GNOME on Xorg\", \"Plasma (X11)\", Cinnamon), or use --backend x11 to share only X11 apps through XWayland.";
 
 /// True in a Wayland login session, even when DISPLAY points at XWayland.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "desktop"))]
 fn wayland_session() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
         || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"))
@@ -95,7 +95,7 @@ fn wayland_session() -> bool {
 
 /// PipeWire and the portal are only touched for a Wayland session, so an
 /// X11-only system never needs them running.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", feature = "desktop"))]
 fn open_backend(choice: BackendChoice) -> Result<backend::Backend> {
     match choice {
         BackendChoice::X11 => x11::backend(),
@@ -113,15 +113,15 @@ fn wayland_backend() -> Result<backend::Backend> {
     wayland::backend()
 }
 
-#[cfg(all(target_os = "linux", not(feature = "wayland")))]
+#[cfg(all(target_os = "linux", feature = "desktop", not(feature = "wayland")))]
 fn wayland_backend() -> Result<backend::Backend> {
     Err("This build has no Wayland support; rebuild with --features wayland, or log in to an X11 session.".into())
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(all(target_os = "linux", feature = "desktop")))]
 pub fn run_with(profile: Profile, opts: Options) -> Result<()> {
     let _ = (profile, opts);
-    Err("Hosting is Linux-only (X11 or Wayland). Use MacViewer to host from macOS.".into())
+    Err("Hosting from a terminal is Linux-only (X11 or Wayland). Use MacViewer to host from macOS.".into())
 }
 
 #[cfg(test)]

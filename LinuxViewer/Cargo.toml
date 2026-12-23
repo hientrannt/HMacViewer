@@ -18,8 +18,11 @@ required-features = ["desktop"]
 default = ["wayland"]
 # Windows, audio playback, clipboard and hosting. Without it the crate is the
 # protocol core only (the Android viewer builds it that way).
-desktop = ["dep:cpal", "dep:font8x8", "dep:rpassword", "dep:softbuffer", "dep:winit", "dep:ctrlc", "dep:arboard",
+desktop = ["host", "dep:cpal", "dep:font8x8", "dep:rpassword", "dep:softbuffer", "dep:winit", "dep:ctrlc", "dep:arboard",
            "dep:x11rb", "dep:libc"]
+# Hosting without a terminal or a desktop: the app supplies the screen and the
+# input (the Android app builds it this way).
+host = []
 # Wayland hosting through xdg-desktop-portal + PipeWire (Linux only).
 wayland = ["desktop", "dep:ashpd", "dep:pipewire", "dep:tokio"]
 

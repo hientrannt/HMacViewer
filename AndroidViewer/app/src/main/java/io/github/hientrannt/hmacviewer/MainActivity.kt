@@ -90,6 +90,14 @@ class MainActivity : Activity() {
             .apply { topMargin = (12 * dp).toInt() })
         recentList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, (24 * dp).toInt(), 0, 0) }
         column.addView(recentList)
+        // The other direction: this phone is the one being controlled (Android 8 or later).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.host_open)
+                setOnClickListener { startActivity(Intent(this@MainActivity, HostActivity::class.java)) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (16 * dp).toInt() })
+        }
         column.addView(TextView(this).apply {
             text = getString(R.string.author); gravity = Gravity.CENTER; setTextColor(Color.GRAY); textSize = 12f
             setPadding(0, (32 * dp).toInt(), 0, 0)
