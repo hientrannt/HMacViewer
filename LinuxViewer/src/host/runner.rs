@@ -274,6 +274,10 @@ pub fn serve(registration: &Registration, master_proof: Option<String>, backend:
             Some(Event::RelayClosed(generation, e)) => {
                 if relay.as_ref().is_some_and(|r| r.generation == generation) {
                     relay = None;
+                    // Without a viewer yet nothing else would say why the connection never came.
+                    if !core.has_viewer() {
+                        front.status(&format!("The incoming relay disconnected: {e}"));
+                    }
                     core.end_viewer(&format!("The incoming relay disconnected: {e}"));
                 }
             }
@@ -338,6 +342,9 @@ pub fn serve(registration: &Registration, master_proof: Option<String>, backend:
 
         if relay.as_ref().is_some_and(|r| r.address_deadline.is_some_and(|t| t <= now)) {
             if let Some(w) = relay.take().and_then(|r| r.writer) { w.shutdown(); }
+            if !core.has_viewer() {
+                front.status("The incoming relay did not provide an address. Ask the other device to connect again.");
+            }
             core.end_viewer("The incoming relay did not provide an address. Ask Windows to connect again.");
         }
         if now >= next_keepalive {

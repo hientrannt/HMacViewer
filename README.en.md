@@ -247,6 +247,13 @@ cargo build --release
 ./target/release/linuxviewer
 ```
 
+## Control from a browser (HRemote Web, experimental)
+
+A device without the app can still control a computer running UltraViewer or
+HRemote, through a web page you host yourself on a NAS or a server. Download
+`hremote-web.zip` from Releases; installing it on a Synology NAS and the security
+notes are in [WebGateway/README.md](WebGateway/README.md) (Vietnamese).
+
 ## VNC and Remote Desktop (RDP)
 
 Besides UltraViewer, the Mac, iPhone/iPad and Android apps connect directly to
