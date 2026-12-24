@@ -157,6 +157,35 @@ jobs:
           path: LinuxViewer/target/release/linuxviewer
           retention-days: 14
 
+  web:
+    name: Web gateway (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: WebGateway
+
+      - name: Run tests
+        run: cargo test --locked
+        working-directory: WebGateway
+
+      - name: Tools for the static builds
+        run: |
+          pip install --quiet ziglang cargo-zigbuild
+          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+
+      - name: Package
+        run: scripts/package_web.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hremote-web-${{ github.sha }}
+          path: dist/web/hremote-web.zip
+          retention-days: 14
+
   windows:
     name: Windows app (Rust, cross-built)
     runs-on: ubuntu-latest

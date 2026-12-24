@@ -1,0 +1,22 @@
+[package]
+name = "hremote-web"
+version = "0.1.0"
+edition = "2021"
+description = "Web gateway for HRemote: control an UltraViewer or HRemote computer from a browser"
+license = "MIT"
+
+[dependencies]
+linuxviewer = { path = "../LinuxViewer", default-features = false }
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+jpeg-encoder = "0.7"
+serde_json = "1"
+getrandom = "0.3"
+
+[dev-dependencies]
+# examples/test_host.rs is a computer to control, for end-to-end tests.
+linuxviewer = { path = "../LinuxViewer", default-features = false, features = ["host"] }
+jpeg-decoder = { version = "0.3", default-features = false }
+
+[profile.release]
+lto = "thin"
+strip = true

@@ -1,0 +1,23 @@
+# HRemote web gateway for Synology Container Manager (or any Docker host).
+# Put this file next to hremote-web-x86_64 and hremote-web-aarch64, then
+# create a project from this folder. The page is served on port 8787.
+services:
+  hremote-web:
+    image: alpine:3.22
+    container_name: hremote-web
+    restart: unless-stopped
+    # The right program for this machine's processor, copied out of the
+    # shared folder so it can be run whatever that folder's permissions are.
+    command: ["sh", "-c", "cp /app/hremote-web-$$(uname -m) /tmp/hremote-web && chmod +x /tmp/hremote-web && exec /tmp/hremote-web"]
+    environment:
+      HREMOTE_WEB_DATA: /data
+      # The code browsers must enter. Left empty, one is generated and kept
+      # in data/access-code.txt.
+      HREMOTE_WEB_CODE: ""
+    volumes:
+      - ./:/app:ro
+      - ./data:/data
+    ports:
+      - "8787:8787"
+    security_opt:
+      - no-new-privileges:true

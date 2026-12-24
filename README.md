@@ -245,8 +245,8 @@ cargo build --release
 ## Android (thử nghiệm)
 
 Ứng dụng Android trong `AndroidViewer/` dùng điện thoại để **xem và điều khiển**
-máy tính đang chạy UltraViewer hoặc HRemote (chưa hỗ trợ cho người khác điều
-khiển điện thoại). Lõi giao thức là bản Rust của LinuxViewer, gọi qua JNI.
+máy tính đang chạy UltraViewer hoặc HRemote, và cho **máy khác điều khiển điện
+thoại** (Android 8 trở lên). Lõi giao thức là bản Rust của LinuxViewer, gọi qua JNI.
 
 - Tải `HRemote.apk` ở trang Releases, mở file trên điện thoại và cho phép cài
   từ nguồn này. Yêu cầu Android 7.0 trở lên.
@@ -256,6 +256,10 @@ khiển điện thoại). Lõi giao thức là bản Rust của LinuxViewer, g�
 - Nút ⋯ ở góc phải mở/ẩn thanh công cụ: bàn phím, chế độ chạm, phóng to, chất lượng
   hình (Nhanh/Nét), Esc, Tab, Win, phím mũi tên, ngắt kết nối.
 
+- **Cho máy khác điều khiển điện thoại này** (cuối màn hình chính): bấm Bắt đầu chia
+  sẻ, nhập ID và mật khẩu hiện ra vào máy kia, rồi chấp nhận kết nối. Muốn máy kia
+  chạm và gõ được thì bật HRemote trong cài đặt Trợ năng; không bật thì chỉ xem được.
+
 Build: cần Android SDK/NDK, Rust và `cargo-ndk`.
 
 ```sh
@@ -263,6 +267,13 @@ cd AndroidViewer/native
 cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
 cd .. && ./gradlew assembleRelease
 ```
+
+## Điều khiển qua trình duyệt (HRemote Web, thử nghiệm)
+
+Thiết bị không cài app vẫn điều khiển được máy chạy UltraViewer hoặc HRemote qua
+một trang web do bạn tự đặt trên NAS hoặc máy chủ riêng. Tải `hremote-web.zip` ở
+trang Releases; cách cài trên Synology và các lưu ý bảo mật ở
+[WebGateway/README.md](WebGateway/README.md).
 
 ## VNC và Remote Desktop (RDP)
 
@@ -297,6 +308,7 @@ ThirdParty/
   g722/                   Bộ giải mã âm thanh G.722 của WebRTC
 Tests/                    Unit test
 LinuxViewer/              Bản cho Linux viết bằng Rust (xem/điều khiển + chia sẻ X11)
+WebGateway/               Máy chủ web: điều khiển qua trình duyệt, không cần cài app
 scripts/                  Script đóng gói app và tạo file DMG
 ```
 
