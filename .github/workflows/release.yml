@@ -333,9 +333,9 @@ jobs:
             *)   echo "PRERELEASE=false" >> "$GITHUB_ENV" ;;
           esac
 
-      - name: MinGW toolchain
+      - name: MinGW toolchain and NSIS
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64
+          sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 nsis
           rustup target add x86_64-pc-windows-gnu
 
       - uses: Swatinem/rust-cache@v2
@@ -356,6 +356,10 @@ jobs:
           cd release
           zip -qr "HRemote-Windows-${VERSION}.zip" HRemote
           cp HRemote/HRemote.exe "HRemote-Windows-${VERSION}.exe"
+          # The installer: Start menu and desktop shortcuts, and an uninstaller.
+          makensis -V2 -DVERSION="${VERSION}" -DVERSION4="${VERSION%%-*}.0" -DSOURCE="$PWD/HRemote" \
+            -DOUTPUT="$PWD/HRemote-Setup-${VERSION}.exe" ../scripts/windows/installer.nsi
+          cp "HRemote-Setup-${VERSION}.exe" HRemote-Setup.exe
           ls -l
 
       # Adds the files only; the release itself is created by the first job.
@@ -365,7 +369,9 @@ jobs:
         run: |
           gh release upload "$TAG" --clobber --repo "${{ github.repository }}" \
             "release/HRemote-Windows-${{ env.VERSION }}.zip" \
-            "release/HRemote-Windows-${{ env.VERSION }}.exe"
+            "release/HRemote-Windows-${{ env.VERSION }}.exe" \
+            "release/HRemote-Setup-${{ env.VERSION }}.exe" \
+            "release/HRemote-Setup.exe"
 
   android-release:
     name: Build & publish Android app

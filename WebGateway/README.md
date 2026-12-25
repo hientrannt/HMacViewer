@@ -13,8 +13,10 @@ dưới dạng ảnh JPEG của những vùng vừa thay đổi.
 ## Làm được gì
 
 - Xem màn hình và điều khiển chuột, bàn phím (kể cả tổ hợp Ctrl, Alt, phím chức năng).
-- Trên điện thoại và máy tính bảng: chạm để nhấp, giữ rồi rê để kéo, nhấn giữ để
-  nhấp phải, hai ngón để cuộn, chụm để phóng to; nút **Bàn phím** mở bàn phím ảo.
+- Trên điện thoại và máy tính bảng: chạm để nhấp (ngón trượt nhẹ vẫn tính), nhấn
+  giữ rồi thả để nhấp phải, nhấn giữ rồi rê để kéo, rê không giữ chỉ di con trỏ, hai
+  ngón để cuộn, chụm để phóng to. Nút **Bàn phím** mở bàn phím ảo kèm thanh phím:
+  Esc, Tab, Ctrl, Alt, Shift, Win, mũi tên, Del, F1–F12 (Ctrl rồi C là Ctrl+C).
 - Chép chữ hai chiều: Ctrl+V (hoặc nút **Dán**) dán chữ đã chép trên thiết bị này
   sang máy kia; chữ chép ở máy kia được đưa về thiết bị này.
 - Chọn hình **Nét** hoặc **Nhanh**, toàn màn hình.

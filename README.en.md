@@ -266,9 +266,21 @@ is `RemoteCore/` (Rust).
 
 ## Windows (experimental)
 
-Download `HRemote-Windows-<version>.exe` from Releases and run it; nothing to
-install. The Windows app **controls other computers** by UltraViewer ID. It is not
-code-signed, so the first launch asks: click **More info → Run anyway**.
+Download `HRemote-Setup-<version>.exe` from Releases and run it to **install**: it
+adds Start menu and desktop shortcuts and an uninstaller, for the current user
+only, so it asks for no administrator password. To run without installing,
+download `HRemote-Windows-<version>.exe` instead. The Windows app **controls other
+computers** by UltraViewer ID. It is not code-signed, so the first launch asks:
+click **More info → Run anyway**.
+
+## Touch gestures and the key bar (phones and tablets)
+
+In the Android, iPhone/iPad and web clients a tap clicks, pressing and holding
+and then letting go is a right click (so is a two-finger tap), and pressing and
+holding and then sliding drags. A slide without holding first only moves the
+pointer, so a tap that slips cannot drag anything. With the on-screen keyboard
+open, a bar above it adds Esc, Tab, Ctrl, Alt, Shift, Win, the arrows, Del,
+Home, End, PgUp, PgDn and F1-F12; Ctrl, Alt, Shift and Win wait for the next key.
 
 ## iPhone and iPad
 

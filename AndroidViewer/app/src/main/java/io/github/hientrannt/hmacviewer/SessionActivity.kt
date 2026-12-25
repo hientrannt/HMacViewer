@@ -48,6 +48,13 @@ class SessionActivity : Activity(), RemoteInputSink {
     private lateinit var screen: RemoteScreenView
     private lateinit var status: TextView
     private lateinit var toolbar: LinearLayout
+    // Keys a phone's keyboard lacks, shown with it (see buildKeyBar).
+    private lateinit var keyBar: View
+    private val modifierButtons = LinkedHashMap<WinKey, Button>()
+    /** Modifiers that go with the next key; those also in [lockedModifiers] stay on after it. */
+    private val armedModifiers = LinkedHashSet<WinKey>()
+    private val lockedModifiers = HashSet<WinKey>()
+    private var keyboardHeight = 0
     private var frameBitmap: Bitmap? = null
     private var ended = false
     private var zoomedOnce = false
@@ -186,9 +193,11 @@ class SessionActivity : Activity(), RemoteInputSink {
             text = "⋯"; setTextColor(Color.WHITE); textSize = 20f; setBackgroundColor(0x80202030.toInt())
             setOnClickListener { toolbar.visibility = if (toolbar.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
         }
+        keyBar = buildKeyBar()
         setContentView(FrameLayout(this).apply {
             addView(screen)
             addView(status, FrameLayout.LayoutParams(-1, -1))
+            addView(keyBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
             // The toolbar scrolls sideways when it is wider than the screen.
             addView(android.widget.HorizontalScrollView(this@SessionActivity).apply {
                 isHorizontalScrollBarEnabled = false
@@ -199,6 +208,7 @@ class SessionActivity : Activity(), RemoteInputSink {
             addView(handleButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         })
         enterImmersive()
+        watchKeyboard()
         screen.requestFocus()
         clipboard.addPrimaryClipChangedListener(clipListener)
         Toast.makeText(this, R.string.help, Toast.LENGTH_LONG).show()
@@ -311,6 +321,110 @@ class SessionActivity : Activity(), RemoteInputSink {
         screen.requestFocus()
         @Suppress("DEPRECATION")
         ime.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+        // Before Android 11 the app is not told where the keyboard is: the
+        // key bar then follows this button and sits at the top.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            keyBar.visibility = if (keyBar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+    }
+
+    /**
+     * The row of keys a phone's keyboard does not have. Ctrl, Alt, Shift and
+     * Win wait for the next key (a second tap takes them back, a long press
+     * keeps them on); the rest are pressed at once.
+     */
+    private fun buildKeyBar(): View {
+        val dp = resources.displayMetrics.density
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun button(label: String) = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = label; setTextColor(Color.WHITE); isAllCaps = false; textSize = 15f
+            minWidth = (44 * dp).toInt(); minimumWidth = (44 * dp).toInt(); minHeight = 0; minimumHeight = (40 * dp).toInt()
+            setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), 0)
+            row.addView(this)
+        }
+        fun modifier(label: String, key: WinKey) = button(label).apply {
+            modifierButtons[key] = this
+            setOnClickListener {
+                if (!armedModifiers.remove(key)) armedModifiers.add(key)
+                lockedModifiers.remove(key)
+                showModifiers()
+            }
+            setOnLongClickListener {
+                armedModifiers.add(key); lockedModifiers.add(key)
+                showModifiers()
+                true
+            }
+        }
+        fun key(label: String, key: WinKey) = button(label).setOnClickListener { chord(key) }
+        key("Esc", WinKey(0x1b, 0x01, ch = 27))
+        key("Tab", WinKey(0x09, 0x0f, ch = 9))
+        modifier("Ctrl", WinKey.CTRL)
+        modifier("Alt", WinKey.ALT)
+        modifier("Shift", WinKey.SHIFT)
+        modifier("Win", WinKey.WIN)
+        key("←", WinKey(0x25, 0xe04b)); key("↓", WinKey(0x28, 0xe050))
+        key("↑", WinKey(0x26, 0xe048)); key("→", WinKey(0x27, 0xe04d))
+        key("Del", WinKey(0x2e, 0xe053))
+        key("Home", WinKey(0x24, 0xe047)); key("End", WinKey(0x23, 0xe04f))
+        key("PgUp", WinKey(0x21, 0xe049)); key("PgDn", WinKey(0x22, 0xe051))
+        val functionScans = intArrayOf(0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x57, 0x58)
+        for (i in 0 until 12) key("F${i + 1}", WinKey(0x70 + i, functionScans[i]))
+        return android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(0xE0202030.toInt())
+            visibility = View.GONE
+            addView(row)
+        }
+    }
+
+    private fun showModifiers() {
+        for ((key, button) in modifierButtons) {
+            button.setBackgroundColor(when {
+                key in lockedModifiers -> 0xFF1F6FEB.toInt()
+                key in armedModifiers -> 0x991F6FEB.toInt()
+                else -> Color.TRANSPARENT
+            })
+        }
+    }
+
+    /** Presses [key] with the waiting modifiers held around it, then lets go of those not kept on. */
+    private fun chord(key: WinKey, text: String? = null) {
+        val modifiers = armedModifiers.toList()
+        val shortcut = modifiers.any { it != WinKey.SHIFT }
+        val system = modifiers.any { it.isAlt }
+        for (m in modifiers) hardwareKey(m, true, null, 0, m.isAlt)
+        val ch = if (shortcut) 0 else key.ch
+        hardwareKey(key, true, text, ch, system)
+        hardwareKey(key, false, null, ch, system)
+        for (m in modifiers.reversed()) hardwareKey(m, false, null, 0, m.isAlt)
+        armedModifiers.retainAll(lockedModifiers)
+        showModifiers()
+    }
+
+    /**
+     * Keeps the key bar on top of the on-screen keyboard and the remote cursor
+     * above both. Android reports the keyboard's height from version 11 on.
+     */
+    private fun watchKeyboard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            (keyBar.layoutParams as FrameLayout.LayoutParams).apply {
+                gravity = Gravity.TOP
+                topMargin = (48 * resources.displayMetrics.density).toInt()
+            }
+            return
+        }
+        @Suppress("DEPRECATION")
+        window.setDecorFitsSystemWindows(false)
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            val shown = insets.isVisible(WindowInsets.Type.ime())
+            keyboardHeight = if (shown) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            keyBar.visibility = if (shown) View.VISIBLE else View.GONE
+            (keyBar.layoutParams as FrameLayout.LayoutParams).bottomMargin = keyboardHeight
+            keyBar.requestLayout()
+            // The bar is measured after this pass; its height is known by the next frame.
+            keyBar.post { screen.bottomInset = if (shown) keyboardHeight + keyBar.height else 0 }
+            view.onApplyWindowInsets(insets)
+        }
     }
 
     private fun confirmDisconnect() {
@@ -377,10 +491,20 @@ class SessionActivity : Activity(), RemoteInputSink {
     override fun button(button: Int, pressed: Boolean, x: Int, y: Int) =
         onSender { NativeSession.nativeButton(it, button, pressed, x, y) }
     override fun scroll(steps: Float) = onSender { NativeSession.nativeScroll(it, steps) }
-    override fun text(text: String) = onSender { NativeSession.nativeText(it, text) }
-    override fun key(key: RemoteKey) = onSender {
-        NativeSession.nativeKey(it, key.vk, key.scan, key.ch, true, false)
-        NativeSession.nativeKey(it, key.vk, key.scan, key.ch, false, false)
+    override fun text(text: String) {
+        // With Ctrl, Alt, Shift or Win waiting, a typed character is that key's shortcut.
+        val shortcutKey = if (armedModifiers.isEmpty() || text.length != 1) null else WinKey.typing(text[0])
+        if (shortcutKey == null) return onSender { NativeSession.nativeText(it, text) }
+        chord(shortcutKey, text.lowercase())
+        // The character was not typed: the keyboard must not edit it later.
+        screen.restartInput()
+    }
+    override fun key(key: RemoteKey) {
+        if (armedModifiers.isNotEmpty()) return chord(WinKey(key.vk, key.scan, ch = key.ch))
+        onSender {
+            NativeSession.nativeKey(it, key.vk, key.scan, key.ch, true, false)
+            NativeSession.nativeKey(it, key.vk, key.scan, key.ch, false, false)
+        }
     }
     override fun hardwareKey(key: WinKey, down: Boolean, text: String?, ch: Int, system: Boolean) = onSender { h ->
         if (directSession) {

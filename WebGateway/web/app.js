@@ -161,6 +161,8 @@ function startScreen(width, height) {
     $('login').hidden = true;
     $('session').hidden = false;
     $('bar').classList.remove('open');
+    $('keybar').hidden = true;
+    cursorAt = null;
     setDetail(detail, false);
   }
   view.zoom = 1;
@@ -182,8 +184,22 @@ function layout() {
   view.panX = place(w, stage.clientWidth, view.panX);
   view.panY = place(h, stage.clientHeight, view.panY);
   canvas.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${scale})`;
+  placeCursor();
 }
 window.addEventListener('resize', layout);
+
+// A phone's keyboard covers the bottom of the page without resizing it: keep
+// the session, and the key bar at its bottom, inside what is still visible.
+if (window.visualViewport) {
+  const fitViewport = () => {
+    const session = $('session');
+    session.style.top = visualViewport.offsetTop + 'px';
+    session.style.height = visualViewport.height + 'px';
+    layout();
+  };
+  visualViewport.addEventListener('resize', fitViewport);
+  visualViewport.addEventListener('scroll', fitViewport);
+}
 
 /** A point of the window as a pixel of the other computer's screen. */
 function remotePoint(clientX, clientY) {
@@ -251,20 +267,42 @@ canvas.addEventListener('wheel', (event) => {
 }, { passive: false });
 
 // ---------------------------------------------------------------- touch
-// One finger is the mouse: a tap clicks, a drag holds the left button, a long
-// press is a right click. Two fingers scroll, or pinch to zoom the picture.
+// One finger is the mouse. A tap clicks where the finger came down. Pressing
+// and holding, then letting go, is a right click; pressing and holding, then
+// sliding, drags with the left button. A slide without holding first only
+// moves the pointer, so a tap that slips cannot drag anything. Two fingers
+// scroll, or pinch to zoom the picture.
 
-const TAP_SLOP = 10;
-const LONG_PRESS_MS = 550;
-const touch = { mode: 'none', start: null, last: null, timer: 0, distance: 0, centre: null, zoom: 1, pan: null, anchor: null };
+const TAP_SLOP = 16;    // a fingertip rolls as it taps
+const HELD_SLOP = 8;
+const LONG_PRESS_MS = 450;
+const touch = { mode: 'none', armed: false, start: null, last: null, timer: 0, distance: 0, centre: null, zoom: 1, pan: null };
 
 function touchPoint(t) { return { x: t.clientX, y: t.clientY }; }
 function span(a, b) { return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
 function middle(a, b) { return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; }
 
-function endDrag() {
-  if (touch.mode === 'drag') button(0, false, remotePoint(touch.last.x, touch.last.y));
-  clearTimeout(touch.timer);
+// A finger hides what it points at, so touch gets a drawn pointer.
+let cursorAt = null;
+function showCursor(point) {
+  cursorAt = point;
+  placeCursor();
+}
+function placeCursor() {
+  const cursor = $('cursor');
+  if (!cursorAt) { cursor.hidden = true; return; }
+  const box = canvas.getBoundingClientRect();
+  const stage = $('stage').getBoundingClientRect();
+  cursor.hidden = false;
+  cursor.style.left = (box.left - stage.left + cursorAt.x * box.width / canvas.width) + 'px';
+  cursor.style.top = (box.top - stage.top + cursorAt.y * box.height / canvas.height) + 'px';
+}
+
+function touchMoveTo(clientPoint, queued) {
+  const point = remotePoint(clientPoint.x, clientPoint.y);
+  showCursor(point);
+  if (queued) queueMove(point); else send({ t: 'm', ...point });
+  return point;
 }
 
 canvas.addEventListener('touchstart', (event) => {
@@ -273,40 +311,44 @@ canvas.addEventListener('touchstart', (event) => {
   const fingers = event.touches;
   if (fingers.length === 1 && touch.mode === 'none') {
     touch.mode = 'pending';
+    touch.armed = false;
     touch.start = touch.last = touchPoint(fingers[0]);
-    send({ t: 'm', ...remotePoint(touch.start.x, touch.start.y) });
+    touchMoveTo(touch.start, false);
     touch.timer = setTimeout(() => {
       if (touch.mode !== 'pending') return;
-      touch.mode = 'done';
-      const point = remotePoint(touch.start.x, touch.start.y);
-      button(1, true, point);
-      button(1, false, point);
+      touch.armed = true;
       if (navigator.vibrate) navigator.vibrate(15);
     }, LONG_PRESS_MS);
   } else if (fingers.length === 2) {
-    endDrag();
+    clearTimeout(touch.timer);
+    if (touch.mode === 'drag') button(0, false, remotePoint(touch.last.x, touch.last.y));
     touch.mode = 'two';
     touch.distance = span(fingers[0], fingers[1]);
     touch.centre = touch.last = middle(fingers[0], fingers[1]);
     touch.zoom = view.zoom;
     touch.pan = { x: view.panX, y: view.panY };
-    send({ t: 'm', ...remotePoint(touch.centre.x, touch.centre.y) });
+    touchMoveTo(touch.centre, false);
   }
 }, { passive: false });
 
 canvas.addEventListener('touchmove', (event) => {
   event.preventDefault();
   const fingers = event.touches;
-  if (fingers.length === 1 && (touch.mode === 'pending' || touch.mode === 'drag')) {
+  if (fingers.length === 1 && ['pending', 'hover', 'drag'].includes(touch.mode)) {
     const now = touchPoint(fingers[0]);
     if (touch.mode === 'pending') {
-      if (Math.hypot(now.x - touch.start.x, now.y - touch.start.y) < TAP_SLOP) return;
+      const slop = touch.armed ? HELD_SLOP : TAP_SLOP;
+      if (Math.hypot(now.x - touch.start.x, now.y - touch.start.y) < slop) return;
       clearTimeout(touch.timer);
-      touch.mode = 'drag';
-      button(0, true, remotePoint(touch.start.x, touch.start.y));
+      if (touch.armed) {
+        touch.mode = 'drag';
+        button(0, true, remotePoint(touch.start.x, touch.start.y));
+      } else {
+        touch.mode = 'hover';
+      }
     }
     touch.last = now;
-    queueMove(remotePoint(now.x, now.y));
+    touchMoveTo(now, true);
   } else if (fingers.length === 2 && ['two', 'zoom', 'scroll'].includes(touch.mode)) {
     const [distance, centre] = [span(fingers[0], fingers[1]), middle(fingers[0], fingers[1])];
     if (touch.mode === 'two') {
@@ -334,19 +376,24 @@ function touchEnd(event) {
   event.preventDefault();
   if (event.touches.length > 0) {
     // A finger is still down after a two-finger gesture: wait for it to lift.
-    if (touch.mode !== 'pending' && touch.mode !== 'drag') touch.mode = 'done';
+    if (!['pending', 'hover', 'drag'].includes(touch.mode)) touch.mode = 'done';
     return;
   }
   clearTimeout(touch.timer);
-  if (touch.mode === 'pending') {
+  if (touch.mode === 'pending' && event.type === 'touchend') {
+    // Where the finger came down, not where it rolled to as it lifted.
     const point = remotePoint(touch.start.x, touch.start.y);
-    button(0, true, point);
-    button(0, false, point);
+    const which = touch.armed ? 1 : 0;
+    button(which, true, point);
+    button(which, false, point);
   } else if (touch.mode === 'drag') {
     flushMove();
     button(0, false, remotePoint(touch.last.x, touch.last.y));
+  } else if (touch.mode === 'hover') {
+    flushMove();
   }
   touch.mode = 'none';
+  touch.armed = false;
 }
 canvas.addEventListener('touchend', touchEnd, { passive: false });
 canvas.addEventListener('touchcancel', touchEnd, { passive: false });
@@ -417,6 +464,75 @@ function releaseAll() {
   for (const code of [...held.keys()].reverse()) release(code);
 }
 
+// The key bar: the keys a phone's keyboard lacks. Ctrl, Alt, Shift and Win
+// wait for the next key, from the bar or typed, so Ctrl then C is Ctrl+C. A
+// second tap takes a modifier back; a long press keeps it on.
+const BAR_KEYS = [['Esc', 'Escape'], ['Tab', 'Tab'], ['Ctrl', 'ControlLeft'], ['Alt', 'AltLeft'], ['Shift', 'ShiftLeft'],
+  ['Win', 'MetaLeft'], ['←', 'ArrowLeft'], ['↓', 'ArrowDown'], ['↑', 'ArrowUp'], ['→', 'ArrowRight'], ['Del', 'Delete'],
+  ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'],
+  ...Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 'F' + (i + 1)])];
+const armed = new Set();
+const locked = new Set();
+
+function showModifiers() {
+  for (const node of document.querySelectorAll('#keybar button[data-modifier]')) {
+    node.classList.toggle('armed', armed.has(node.dataset.modifier));
+    node.classList.toggle('locked', locked.has(node.dataset.modifier));
+  }
+}
+
+/** Presses a key with the waiting modifiers held around it, then lets go of those not locked. */
+function chord(code) {
+  if (!connected || viewOnly) return;
+  const modifiers = [...armed];
+  const shortcut = modifiers.some((m) => m !== 'ShiftLeft');
+  const system = modifiers.some(isAlt);
+  for (const m of modifiers) sendKey(m, true, 0, isAlt(m));
+  const ch = !shortcut && KEYS[code][2] === 'c' ? KEYS[code][3] : 0;
+  sendKey(code, true, ch, system);
+  sendKey(code, false, ch, system);
+  for (const m of modifiers.reverse()) sendKey(m, false, 0, isAlt(m));
+  for (const m of modifiers) if (!locked.has(m)) armed.delete(m);
+  showModifiers();
+}
+
+/** The key that types an ASCII character on a US keyboard, whatever Shift does to it. */
+function codeTyping(character) {
+  const c = character.toLowerCase();
+  if (c >= 'a' && c <= 'z') return 'Key' + c.toUpperCase();
+  if (c >= '0' && c <= '9') return 'Digit' + c;
+  return { ' ': 'Space', '-': 'Minus', '=': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash',
+    ';': 'Semicolon', "'": 'Quote', '`': 'Backquote', ',': 'Comma', '.': 'Period', '/': 'Slash' }[c];
+}
+
+for (const [label, code] of BAR_KEYS) {
+  const node = document.createElement('button');
+  node.type = 'button';
+  node.textContent = label;
+  // The bar must not take the keyboard away from the hidden field.
+  node.addEventListener('mousedown', (event) => event.preventDefault());
+  if (isModifier(code)) {
+    node.dataset.modifier = code;
+    let timer = 0;
+    let kept = false;
+    node.addEventListener('pointerdown', () => {
+      kept = false;
+      timer = setTimeout(() => { kept = true; armed.add(code); locked.add(code); showModifiers(); }, 500);
+    });
+    node.addEventListener('pointerleave', () => clearTimeout(timer));
+    node.addEventListener('click', () => {
+      clearTimeout(timer);
+      if (kept) return;
+      if (!armed.delete(code)) armed.add(code);
+      locked.delete(code);
+      showModifiers();
+    });
+  } else {
+    node.addEventListener('click', () => chord(code));
+  }
+  $('keybar').appendChild(node);
+}
+
 document.addEventListener('keydown', (event) => {
   if (!connected) return;
   // Text from an input method or a phone's keyboard arrives through #keys.
@@ -469,6 +585,7 @@ function resetKeys() {
 resetKeys();
 
 function tapKey(code, ch) {
+  if (armed.size) return chord(code);
   sendKey(code, true, ch, false);
   sendKey(code, false, ch, false);
 }
@@ -485,14 +602,23 @@ function syncKeys() {
     for (const _ of typedBefore.slice(same)) tapKey('Backspace', 8);
     const added = now.slice(same);
     for (const part of added.split('\n').flatMap((line, i) => i ? ['\n', line] : [line])) {
+      // With a modifier waiting, a typed character is that key's shortcut.
+      const shortcut = armed.size && part.length === 1 ? codeTyping(part) : null;
       if (part === '\n') tapKey('Enter', 13);
+      else if (shortcut) chord(shortcut);
       else if (part) send({ t: 'text', s: part });
     }
   }
   typedBefore = now;
 }
 
-$('keyboard').addEventListener('click', () => { resetKeys(); keys.focus({ preventScroll: true }); });
+$('keyboard').addEventListener('click', () => {
+  // The button shows and hides the keyboard together with the key bar.
+  const show = $('keybar').hidden;
+  $('keybar').hidden = !show;
+  if (show) { resetKeys(); keys.focus({ preventScroll: true }); } else { keys.blur(); }
+  layout();
+});
 
 // ---------------------------------------------------------------- clipboard
 
@@ -505,7 +631,8 @@ function pasteText(text) {
   setTimeout(() => {
     const controlHeld = held.has('ControlLeft') || held.has('ControlRight');
     if (!controlHeld) sendKey('ControlLeft', true, 0, false);
-    tapKey('KeyV', 0);
+    sendKey('KeyV', true, 0, false);
+    sendKey('KeyV', false, 0, false);
     if (!controlHeld) sendKey('ControlLeft', false, 0, false);
   }, 150);
 }
