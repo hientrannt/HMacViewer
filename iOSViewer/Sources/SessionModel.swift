@@ -481,6 +481,11 @@ final class SessionModel: ObservableObject {
     }
 
     func key(_ key: RemoteKey) {
+        if !armedModifiers.isEmpty {
+            tap(WindowsKey(virtualKey: key.virtualKey, scanCode: key.scanCode,
+                           control: key.character == 0 ? nil : key.character, direct: key.direct))
+            return
+        }
         if let direct {
             direct.key(key.direct, down: true)
             direct.key(key.direct, down: false)
@@ -490,6 +495,59 @@ final class SessionModel: ObservableObject {
         for kind in [KeyboardMessage.Kind.keyDown, .keyUp] {
             enqueue(KeyboardMessage(kind: kind, virtualKey: key.virtualKey, scanCode: key.scanCode,
                                     character: key.character, capsLockOn: false).encode())
+        }
+    }
+
+    // MARK: On-screen key bar
+
+    /// Ctrl, Alt, Shift and Win on the key bar: tapped, they wait for the next key.
+    enum BarModifier: CaseIterable {
+        case control, alt, shift, windows
+
+        var key: WindowsKey {
+            switch self {
+            case .control: .ctrlKey
+            case .alt: .altKey
+            case .shift: .shiftKey
+            case .windows: .windowsKey
+            }
+        }
+    }
+
+    /// Modifiers that go with the next key; those also locked stay on after it.
+    @Published private(set) var armedModifiers: Set<BarModifier> = []
+    @Published private(set) var lockedModifiers: Set<BarModifier> = []
+
+    func toggle(_ modifier: BarModifier) {
+        if armedModifiers.remove(modifier) == nil { armedModifiers.insert(modifier) }
+        lockedModifiers.remove(modifier)
+    }
+
+    func lock(_ modifier: BarModifier) {
+        armedModifiers.insert(modifier)
+        lockedModifiers.insert(modifier)
+    }
+
+    /// Presses `key` with the waiting modifiers held around it, then lets go of those not locked.
+    func tap(_ key: WindowsKey, text: String? = nil) {
+        let modifiers = BarModifier.allCases.filter(armedModifiers.contains)
+        let shortcut = modifiers.contains { $0 != .shift }
+        let system = modifiers.contains(.alt)
+        let held = modifiers.map { HeldKey(key: $0.key, character: 0, system: $0 == .alt, text: nil) }
+        held.forEach(press)
+        let main = HeldKey(key: key, character: shortcut ? 0 : (key.control ?? 0), system: system, text: text)
+        press(main)
+        release(main)
+        held.reversed().forEach(release)
+        armedModifiers.formIntersection(lockedModifiers)
+    }
+
+    /// Text from the on-screen keyboard: with a modifier waiting, a character is that key's shortcut.
+    func keyboardText(_ text: String) {
+        if !armedModifiers.isEmpty, text.count == 1, let key = HardwareKeyboard.key(typing: Character(text)) {
+            tap(key, text: text.lowercased())
+        } else {
+            type(text)
         }
     }
 
@@ -516,7 +574,7 @@ final class SessionModel: ObservableObject {
             return
         }
         if let held = heldKeys[usage] { release(held) }
-        let shortcut = holds(.control) || holds(.alt)
+        let shortcut = holds(.control) || holds(.alt) || holds(.windows)
         let printable = characters.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7f
             && !(0xf700...0xf8ff).contains($0.value) }
         var character: UInt16 = 0

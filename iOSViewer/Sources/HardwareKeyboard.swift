@@ -4,7 +4,7 @@ import UIKit
 /// A physical key as Windows sees it: virtual key, set-1 scan code (E0 keys
 /// keep the prefix in the high byte), and the RemoteCore key for VNC/RDP.
 struct WindowsKey: Equatable {
-    enum Modifier { case shift, control, alt }
+    enum Modifier { case shift, control, alt, windows }
 
     let virtualKey: UInt8
     let scanCode: UInt16
@@ -17,6 +17,9 @@ struct WindowsKey: Equatable {
     var modifier: Modifier?
 
     static let ctrlKey = WindowsKey(virtualKey: 0xa2, scanCode: 0x1d, direct: .control, modifier: .control)
+    static let altKey = WindowsKey(virtualKey: 0xa4, scanCode: 0x38, direct: .alt, modifier: .alt)
+    static let shiftKey = WindowsKey(virtualKey: 0xa0, scanCode: 0x2a, direct: .shift, modifier: .shift)
+    static let windowsKey = WindowsKey(virtualKey: 0x5b, scanCode: 0xe05b, direct: .windows, modifier: .windows)
     static let vKey = WindowsKey(virtualKey: 0x56, scanCode: 0x2f, text: true)
 }
 
@@ -42,6 +45,23 @@ enum HardwareKeyboard {
         default:
             return table[code]
         }
+    }
+
+    /// The key that types `character` on a US keyboard, whatever Shift does to it.
+    static func key(typing character: Character) -> WindowsKey? {
+        guard let scalar = character.lowercased().unicodeScalars.first, scalar.isASCII else { return nil }
+        let value = Int(scalar.value)
+        let usage: Int
+        switch value {
+        case 0x61...0x7a: usage = 4 + value - 0x61
+        case 0x31...0x39: usage = 30 + value - 0x31
+        case 0x30: usage = 39
+        default:
+            guard let found = [" ": 44, "-": 45, "=": 46, "[": 47, "]": 48, "\\": 49, ";": 51, "'": 52,
+                               "`": 53, ",": 54, ".": 55, "/": 56][String(scalar)] else { return nil }
+            usage = found
+        }
+        return UIKeyboardHIDUsage(rawValue: usage).flatMap(key)
     }
 
     private static let table: [Int: WindowsKey] = [

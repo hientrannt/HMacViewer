@@ -5,10 +5,14 @@ import UIKit
  Shows the remote screen and turns touches into mouse input.
 
  Touchpad mode (default) works like a laptop trackpad: sliding moves the
- cursor, tap clicks at the cursor, two-finger tap right-clicks, and
- hold-then-slide drags. Direct mode clicks where the finger lands. In both,
- two fingers scroll, pinch zooms around the cursor, and a zoomed view
- follows the cursor. Typing goes through UIKeyInput.
+ cursor and a tap clicks at the cursor. Direct mode puts the cursor under
+ the finger and a tap clicks where the finger came down. In both, pressing
+ and holding and then letting go is a right click (as is a two-finger tap),
+ pressing and holding and then sliding drags with the left button, two
+ fingers scroll, pinch zooms around the cursor, and a zoomed view follows
+ the cursor. A slide without holding first never presses a button, so a
+ tap that slips cannot drag anything. Typing goes through UIKeyInput, with
+ a bar of the keys a phone's keyboard lacks above it (KeyBar).
 
  A mouse or trackpad (iPad, or a Bluetooth mouse on iPhone) points
  directly: the remote cursor follows it, clicks and right clicks go through
@@ -51,9 +55,14 @@ final class RemoteScreenView: UIView, UIKeyInput {
     private var touches = Set<UITouch>()
     private var downPoint = CGPoint.zero
     private var lastPoint = CGPoint.zero
-    private var downTime = Date()
     private var moved = false
-    private var holding = false
+    /// The finger has been held still long enough: letting go is a right click, sliding drags.
+    private var armed = false
+    /// The left button is down for a drag.
+    private var dragging = false
+    /// Height of the on-screen keyboard over this view; the cursor is kept above it.
+    private var bottomInset: CGFloat = 0
+    private lazy var keyBar = KeyBar { [weak self] in self?.model }
     private var multiTouch = false
     private var multiStart = Date()
     private var multiMode: MultiMode = .undecided
@@ -105,6 +114,17 @@ final class RemoteScreenView: UIView, UIKeyInput {
                                                name: .GCKeyboardDidConnect, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(releaseKeys),
                                                name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)),
+                                               name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    }
+
+    /// The on-screen keyboard (with the key bar) appeared, moved or left.
+    @objc private func keyboardMoved(_ note: Notification) {
+        guard let window, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let keyboard = convert(window.convert(frame, from: nil), from: window)
+        bottomInset = max(0, bounds.maxY - max(keyboard.minY, bounds.minY))
+        followCursor()
+        layoutScreen()
     }
 
     override func didMoveToWindow() {
@@ -160,15 +180,17 @@ final class RemoteScreenView: UIView, UIKeyInput {
         let spareX = max(0, (size.width * scale - bounds.width) / 2)
         let spareY = max(0, (size.height * scale - bounds.height) / 2)
         pan.x = min(max(pan.x, -spareX), spareX)
-        pan.y = min(max(pan.y, -spareY), spareY)
+        // The bottom of the desktop can rise above the keyboard.
+        pan.y = min(max(pan.y, -spareY - bottomInset), spareY)
     }
 
     /// Pans a zoomed view so the cursor stays inside a margin of the screen.
     private func followCursor(margin fraction: CGFloat = 0.2) {
-        let margin = min(bounds.width, bounds.height) * fraction
+        let visible = max(bounds.height - bottomInset, 1)
+        let margin = min(bounds.width, visible) * fraction
         let p = CGPoint(x: origin.x + cursor.x * scale, y: origin.y + cursor.y * scale)
         if p.x < margin { pan.x += margin - p.x } else if p.x > bounds.width - margin { pan.x -= p.x - (bounds.width - margin) }
-        if p.y < margin { pan.y += margin - p.y } else if p.y > bounds.height - margin { pan.y -= p.y - (bounds.height - margin) }
+        if p.y < margin { pan.y += margin - p.y } else if p.y > visible - margin { pan.y -= p.y - (visible - margin) }
         clampPan()
     }
 
@@ -298,7 +320,7 @@ final class RemoteScreenView: UIView, UIKeyInput {
         if self.touches.count == 1, !multiTouch {
             let t = touches.first!
             downPoint = t.location(in: self); lastPoint = downPoint
-            downTime = Date(); moved = false; holding = false
+            moved = false; armed = false; dragging = false
             holdTimer?.invalidate()
             holdTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in self?.holdBegan() }
         } else if self.touches.count >= 2 {
@@ -306,24 +328,19 @@ final class RemoteScreenView: UIView, UIKeyInput {
             if !multiTouch {
                 multiTouch = true; multiStart = Date(); multiMode = .undecided
             }
-            if holding, touchpadMode {
-                holding = false
-                model?.button(0, pressed: false, x: Int(cursor.x), y: Int(cursor.y))
-            }
+            if dragging { model?.button(0, pressed: false, x: Int(cursor.x), y: Int(cursor.y)) }
+            dragging = false; armed = false
             (lastDistance, lastFocusY) = pairMetrics()
         }
     }
 
     private func holdBegan() {
         guard !moved, !multiTouch, !touches.isEmpty else { return }
-        holding = true
+        armed = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        if touchpadMode {
-            model?.button(0, pressed: true, x: Int(cursor.x), y: Int(cursor.y))
-        } else {
-            // Direct mode: holding without moving is a right click.
+        if !touchpadMode {
             place(at: downPoint)
-            click(1)
+            sendCursor()
         }
     }
 
@@ -360,13 +377,16 @@ final class RemoteScreenView: UIView, UIKeyInput {
         }
         guard let t = touches.first else { return }
         let p = t.location(in: self)
-        if !moved, hypot(p.x - downPoint.x, p.y - downPoint.y) > 8 {
+        // A fingertip rolls as it taps: in direct mode a tap may slip further
+        // before it counts as a slide.
+        let limit: CGFloat = touchpadMode || armed ? 8 : 16
+        if !moved, hypot(p.x - downPoint.x, p.y - downPoint.y) > limit {
             moved = true
             holdTimer?.invalidate()
-            if !touchpadMode, !holding {
-                // Direct mode: a drag presses where the finger went down.
-                place(at: downPoint)
-                holding = true
+            if armed {
+                // Held, then slid: drag with the left button from where it was held.
+                if !touchpadMode { place(at: downPoint) }
+                dragging = true
                 model?.button(0, pressed: true, x: Int(cursor.x), y: Int(cursor.y))
             }
         }
@@ -378,25 +398,25 @@ final class RemoteScreenView: UIView, UIKeyInput {
     }
 
     private func finish(_ ended: Set<UITouch>, cancelled: Bool) {
-        let lastTouch = ended.first?.location(in: self) ?? lastPoint
         self.touches.subtract(ended)
         guard self.touches.isEmpty else {
             (lastDistance, lastFocusY) = pairMetrics()
             return
         }
         holdTimer?.invalidate()
-        let quick = Date().timeIntervalSince(multiTouch ? multiStart : downTime) < 0.3
-        if cancelled {
-            if holding { model?.button(0, pressed: false, x: Int(cursor.x), y: Int(cursor.y)) }
+        let quick = Date().timeIntervalSince(multiStart) < 0.3
+        if dragging {
+            model?.button(0, pressed: false, x: Int(cursor.x), y: Int(cursor.y))
+        } else if cancelled {
+            // Nothing was pressed.
         } else if multiTouch {
             if multiMode == .undecided, quick { click(1) }
-        } else if holding {
-            if touchpadMode || moved { model?.button(0, pressed: false, x: Int(cursor.x), y: Int(cursor.y)) }
-        } else if !moved, quick {
-            if !touchpadMode { place(at: lastTouch) }
-            click(0)
+        } else if !moved {
+            // Where the finger came down, not where it rolled to as it lifted.
+            if !touchpadMode { place(at: downPoint) }
+            click(armed ? 1 : 0)
         }
-        holding = false
+        dragging = false; armed = false
         multiTouch = false
     }
 
@@ -411,11 +431,18 @@ final class RemoteScreenView: UIView, UIKeyInput {
     var smartDashesType: UITextSmartDashesType = .no
 
     func insertText(_ text: String) {
-        if text == "\n" { model?.key(.enter) } else { model?.type(text) }
+        if text == "\n" { model?.key(.enter) } else { model?.keyboardText(text) }
+        keyBar.refresh()
+    }
+
+    /// The keys a phone's keyboard lacks sit on top of it. A hardware keyboard has them itself.
+    override var inputAccessoryView: UIView? {
+        GCKeyboard.coalesced == nil ? keyBar : nil
     }
 
     func deleteBackward() {
         model?.key(.backspace)
+        keyBar.refresh()
     }
 
     // MARK: Hardware keyboard

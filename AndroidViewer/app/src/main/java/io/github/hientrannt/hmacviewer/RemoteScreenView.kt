@@ -40,10 +40,13 @@ interface RemoteInputSink {
  * Shows the remote screen and turns touches into mouse input.
  *
  * Touchpad mode (default) works like a laptop trackpad: sliding a finger
- * moves the cursor, tap clicks where the cursor is, two-finger tap
- * right-clicks, press-and-hold then slide drags. Direct mode clicks where the
- * finger touches. In both, two fingers scroll, pinch zooms around the cursor,
- * and a zoomed view follows the cursor.
+ * moves the cursor and a tap clicks where the cursor is. Direct mode puts the
+ * cursor under the finger and a tap clicks where the finger came down. In
+ * both, pressing and holding and then letting go is a right click (as is a
+ * two-finger tap), pressing and holding and then sliding drags with the left
+ * button, two fingers scroll, pinch zooms around the cursor, and a zoomed
+ * view follows the cursor. A slide without holding first never presses a
+ * button, so a tap that slips cannot drag anything.
  *
  * A mouse or touchpad (Samsung DeX, Bluetooth) points directly: the remote
  * cursor follows it, its buttons click and its wheel scrolls. Hardware
@@ -66,9 +69,15 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
     /** Zoom over the fitted or filled size, 1 to 6. */
     var zoom = 1f
         set(value) { field = value.coerceIn(1f, MAX_ZOOM); followCursor(); invalidate() }
+    /** Height of whatever covers the bottom of the view (the on-screen
+     *  keyboard and its key bar): the cursor is kept above it. */
+    var bottomInset = 0
+        set(value) { field = value; followCursor(); invalidate() }
 
     private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    /** How far a finger may slip and still tap in direct mode, where a fingertip covers its target. */
+    private val directTapSlop = 16 * density
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val cursorFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val cursorEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -84,9 +93,11 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
     private var downY = 0f
     private var lastX = 0f
     private var lastY = 0f
-    private var downTime = 0L
     private var moved = false
-    private var holding = false
+    /** The finger has been held still long enough: letting go is a right click, sliding drags. */
+    private var armed = false
+    /** The left button is down for a drag. */
+    private var dragging = false
     private var multiTouch = false
     private var multiMoved = false
     private var multiStart = 0L
@@ -99,16 +110,12 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
 
     private val holdStart = Runnable {
         if (moved || multiTouch) return@Runnable
-        if (!touchpadMode) placeCursor(downX, downY)
-        holding = true
-        performHapticFeedback(HAPTIC_FEEDBACK_ENABLED)
-        if (touchpadMode) {
-            sink.button(0, true, cursorX.toInt(), cursorY.toInt())
-        } else {
-            // Direct mode: holding without moving is a right click.
-            sink.button(1, true, cursorX.toInt(), cursorY.toInt())
-            sink.button(1, false, cursorX.toInt(), cursorY.toInt())
+        armed = true
+        if (!touchpadMode) {
+            placeCursor(downX, downY)
+            sendCursor()
         }
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     }
 
     init {
@@ -133,18 +140,20 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
         val spareX = max(0f, (b.width * s - width) / 2)
         val spareY = max(0f, (b.height * s - height) / 2)
         panX = panX.coerceIn(-spareX, spareX)
-        panY = panY.coerceIn(-spareY, spareY)
+        // The bottom of the desktop can rise above the keyboard.
+        panY = panY.coerceIn(-spareY - bottomInset, spareY)
     }
 
     /** Pans a zoomed view so the cursor stays inside a margin of the screen. */
     private fun followCursor(fraction: Float = 0.2f) {
         val b = bitmap ?: return
         val s = scale(b)
-        val margin = min(width, height) * fraction
+        val visible = (height - bottomInset).coerceAtLeast(1)
+        val margin = min(width, visible) * fraction
         val x = originX(b) + cursorX * s
         val y = originY(b) + cursorY * s
         if (x < margin) panX += margin - x else if (x > width - margin) panX -= x - (width - margin)
-        if (y < margin) panY += margin - y else if (y > height - margin) panY -= y - (height - margin)
+        if (y < margin) panY += margin - y else if (y > visible - margin) panY -= y - (visible - margin)
         clampPan()
     }
 
@@ -282,8 +291,7 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x; downY = event.y; lastX = event.x; lastY = event.y
-                downTime = SystemClock.uptimeMillis()
-                moved = false; holding = false; multiTouch = false; scaled = false
+                moved = false; armed = false; dragging = false; multiTouch = false; scaled = false
                 postDelayed(holdStart, HOLD_MS)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -291,10 +299,8 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
                 if (!multiTouch) {
                     multiTouch = true; multiMoved = false; multiStart = SystemClock.uptimeMillis()
                 }
-                if (holding && touchpadMode) {
-                    holding = false
-                    sink.button(0, false, cursorX.toInt(), cursorY.toInt())
-                }
+                if (dragging) sink.button(0, false, cursorX.toInt(), cursorY.toInt())
+                dragging = false; armed = false
                 lastFocusY = focusY(event)
             }
             MotionEvent.ACTION_MOVE -> if (multiTouch) {
@@ -307,13 +313,16 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
                     lastFocusY = fy
                 } else if (scaler.isInProgress) multiMoved = true
             } else {
-                if (!moved && hypot(event.x - downX, event.y - downY) > slop) {
+                // A fingertip rolls as it taps: in direct mode a tap may slip
+                // further before it counts as a slide.
+                val limit = if (touchpadMode || armed) slop else directTapSlop
+                if (!moved && hypot(event.x - downX, event.y - downY) > limit) {
                     moved = true
                     removeCallbacks(holdStart)
-                    if (!touchpadMode && !holding) {
-                        // Direct mode: a drag presses where the finger went down.
-                        placeCursor(downX, downY)
-                        holding = true
+                    if (armed) {
+                        // Held, then slid: drag with the left button from where it was held.
+                        if (!touchpadMode) placeCursor(downX, downY)
+                        dragging = true
                         sink.button(0, true, cursorX.toInt(), cursorY.toInt())
                     }
                 }
@@ -326,21 +335,22 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
             MotionEvent.ACTION_POINTER_UP -> lastFocusY = focusY(event, excluding = event.actionIndex)
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(holdStart)
-                val quick = SystemClock.uptimeMillis() - (if (multiTouch) multiStart else downTime) < TAP_MS
+                val quick = SystemClock.uptimeMillis() - multiStart < TAP_MS
                 when {
                     multiTouch -> if (!multiMoved && !scaled && quick) click(1)
-                    holding -> if (touchpadMode || moved) sink.button(0, false, cursorX.toInt(), cursorY.toInt())
-                    !moved && quick -> {
-                        if (!touchpadMode) placeCursor(event.x, event.y)
-                        click(0)
+                    dragging -> sink.button(0, false, cursorX.toInt(), cursorY.toInt())
+                    // Where the finger came down, not where it rolled to as it lifted.
+                    !moved -> {
+                        if (!touchpadMode) placeCursor(downX, downY)
+                        click(if (armed) 1 else 0)
                     }
                 }
-                holding = false
+                dragging = false; armed = false
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(holdStart)
-                if (holding) sink.button(0, false, cursorX.toInt(), cursorY.toInt())
-                holding = false
+                if (dragging) sink.button(0, false, cursorX.toInt(), cursorY.toInt())
+                dragging = false; armed = false
             }
         }
         return true
@@ -387,6 +397,12 @@ class RemoteScreenView(context: Context, private val sink: RemoteInputSink) : Vi
                 return true
             }
         }
+    }
+
+    /** Forgets the text being composed, after a typed character was used as a shortcut instead. */
+    fun restartInput() {
+        composing = ""
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).restartInput(this)
     }
 
     private fun replaceComposing(next: String) {

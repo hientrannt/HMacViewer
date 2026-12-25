@@ -70,7 +70,21 @@ data class WinKey(val vk: Int, val scan: Int, val text: Boolean = false, val ch:
 
     companion object {
         val CTRL = WinKey(0xa2, 0x1d)
+        val ALT = WinKey(0xa4, 0x38)
+        val SHIFT = WinKey(0xa0, 0x2a)
+        val WIN = WinKey(0x5b, 0xe05b)
         val V = WinKey(0x56, 0x2f, text = true)
+
+        /** The key that types [c] on a US keyboard, whatever Shift does to it. */
+        fun typing(c: Char): WinKey? {
+            val events = runCatching {
+                android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(charArrayOf(c))
+            }.getOrNull() ?: return null
+            val code = events.firstOrNull {
+                it.action == android.view.KeyEvent.ACTION_DOWN && !android.view.KeyEvent.isModifierKey(it.keyCode)
+            }?.keyCode ?: return null
+            return of(code)?.takeIf { it.text }
+        }
         private val DIRECT_KEYS = setOf(0x08, 0x09, 0x0d, 0x1b, 0x2e, 0x24, 0x23, 0x21, 0x22, 0x25, 0x26, 0x27, 0x28,
             0x5b, 0x5c, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0x2d) + (0x70..0x7b)
 

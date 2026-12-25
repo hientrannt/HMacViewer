@@ -250,11 +250,17 @@ thoại** (Android 8 trở lên). Lõi giao thức là bản Rust của LinuxVie
 
 - Tải `HRemote.apk` ở trang Releases, mở file trên điện thoại và cho phép cài
   từ nguồn này. Yêu cầu Android 7.0 trở lên.
-- Chế độ **Touchpad** (mặc định): rê ngón để di chuột, chạm để nhấp, chạm hai ngón
-  để nhấp phải, giữ rồi rê để kéo thả. Chế độ **Chạm trực tiếp**: nhấp ngay chỗ chạm.
-  Hai ngón để cuộn, chụm để phóng to quanh con trỏ; màn hình tự đi theo con trỏ.
+- Chế độ **Touchpad** (mặc định): rê ngón để di chuột, chạm để nhấp tại con trỏ. Chế
+  độ **Chạm trực tiếp**: con trỏ nằm dưới ngón tay, chạm để nhấp ngay chỗ ngón đặt
+  xuống (ngón có trượt nhẹ vẫn tính là nhấp). Ở cả hai chế độ: **nhấn giữ rồi thả**
+  là nhấp phải (chạm hai ngón cũng vậy), **nhấn giữ rồi rê** là kéo thả. Hai ngón để
+  cuộn, chụm để phóng to quanh con trỏ; màn hình tự đi theo con trỏ.
 - Nút ⋯ ở góc phải mở/ẩn thanh công cụ: bàn phím, chế độ chạm, phóng to, chất lượng
   hình (Nhanh/Nét), Esc, Tab, Win, phím mũi tên, ngắt kết nối.
+- Khi mở bàn phím ảo, ngay trên nó có **thanh phím**: Esc, Tab, Ctrl, Alt, Shift, Win,
+  mũi tên, Del, Home, End, PgUp, PgDn, F1–F12. Ctrl, Alt, Shift, Win bấm một lần rồi
+  bấm phím kế tiếp (Ctrl rồi C là Ctrl+C); nhấn giữ để giữ luôn. Màn hình tự đẩy lên
+  để con trỏ không bị bàn phím che. iPhone và iPad có thanh phím tương tự.
 
 - **Cho máy khác điều khiển điện thoại này** (cuối màn hình chính): bấm Bắt đầu chia
   sẻ, nhập ID và mật khẩu hiện ra vào máy kia, rồi chấp nhận kết nối. Muốn máy kia
@@ -286,9 +292,12 @@ chủ trung gian; từ xa thì dùng VPN (ví dụ Tailscale). Lõi là `RemoteC
 
 ## Windows (thử nghiệm)
 
-Tải `HRemote-Windows-<phiên bản>.exe` ở trang Releases và chạy thẳng, không
-cần cài. Bản Windows dùng để **điều khiển máy khác** qua UltraViewer ID. Tệp chưa
-được ký số nên lần đầu Windows hỏi: bấm **More info → Run anyway**.
+Tải `HRemote-Setup-<phiên bản>.exe` ở trang Releases và chạy để **cài đặt**: bộ cài
+tạo lối tắt ở Start và màn hình nền, có mục gỡ cài đặt, và cài cho riêng tài khoản
+đang dùng nên không hỏi mật khẩu quản trị. Muốn chạy thẳng không cần cài thì tải
+`HRemote-Windows-<phiên bản>.exe`. Bản Windows dùng để **điều khiển máy khác** qua
+UltraViewer ID. Tệp chưa được ký số nên lần đầu Windows hỏi: bấm **More info → Run
+anyway**.
 
 ## iPhone và iPad
 
